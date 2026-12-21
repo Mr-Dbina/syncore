@@ -59,3 +59,8 @@ worker/.wrangler/
 
 # local Firebase CLI project alias
 .firebaserc
+
+# local agent tooling (not project code)
+.agents/
+.claude/
+skills-lock.json

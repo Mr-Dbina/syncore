@@ -1,6 +1,8 @@
 name = "syncore-ai"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
+# Cloudflare account that owns the Worker and KV (an identifier, not a secret).
+account_id = "4a3181cbac4184ea0870202019c09a02"
 
 [vars]
 GROQ_MODEL = "openai/gpt-oss-20b"
@@ -9,5 +11,4 @@ CONNECT_HOURLY_LIMIT = "10"
 
 [[kv_namespaces]]
 binding = "SYNCORE_KV"
-id = "00000000000000000000000000000000"
-preview_id = "00000000000000000000000000000000"
+id = "6f0c41b5f0ee4690ae0236d66ad8b45f"
