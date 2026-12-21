@@ -1,0 +1,142 @@
+# Syncore
+
+Personal to-do app that uses AI to turn vague tasks into prioritized subtask checklists. Built with Expo (React Native + TypeScript), Firebase Auth + Cloud Firestore, a Cloudflare Worker AI proxy, Groq, and one-way Google Calendar sync.
+
+Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+
+## $0 rules
+
+- Everything stays on free tiers: Firebase Spark, Cloudflare Workers Free + KV Free, Groq free tier, Google Calendar API.
+- Never enable billing, buy a domain, publish a paid build, or add a paid dependency.
+- No Cloud Functions (Blaze-only). No store publishing in v1.
+- The app runs in **Expo Go** on iOS and Android. Metro must run on the PC while using the app.
+- The app icon is prepared in `assets/` and shown in-app, but Expo Go does not install it on the phone home screen.
+
+## Status
+
+- Phase 1 (Foundation): code and automated checks complete. Waiting on owner dog illustration and a phone smoke check in Expo Go.
+- `assets/icon.png`, `adaptive-icon.png`, `splash-icon.png`, `dog-mark.png`, `favicon.png` are **temporary geometric placeholders** until the owner saves the dog illustration to `assets/source/dog-icon.png`.
+
+## Prerequisites
+
+- Node.js 22 LTS or newer, npm, Git
+- Expo Go on a physical iOS or Android phone
+- Cloudflare account and `npx wrangler login` (for later phases)
+- Java 17 for Firestore emulator tests (Phase 2; optional fallback documented in blueprint)
+- No global installs required beyond Node and Git
+
+## Setup
+
+```powershell
+git clone <your-repo-url> C:\Projects\syncore
+cd C:\Projects\syncore
+npm install
+Copy-Item .env.example .env        # fill public app identifiers
+cd worker
+npm install
+Copy-Item .dev.vars.example .dev.vars   # fill server secrets; never commit
+```
+
+`.env` and `worker/.dev.vars` are gitignored. `.example` files list names only.
+
+### App environment variables (`.env`)
+
+| Variable | Source |
+|---|---|
+| `EXPO_PUBLIC_FIREBASE_API_KEY` | Firebase Console > Project settings > Web app config |
+| `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Same |
+| `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | Same |
+| `EXPO_PUBLIC_FIREBASE_APP_ID` | Same |
+| `EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID` | Google Cloud OAuth web client (Expo Go sign-in) |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google Cloud OAuth web client (ID token audience) |
+| `EXPO_PUBLIC_WORKER_URL` | Worker base URL, e.g. `http://127.0.0.1:8787` locally |
+
+`src/lib/config.ts` fails fast with the name of the first missing variable.
+
+### Worker variables and secrets (`worker/.dev.vars`)
+
+Secrets: `GROQ_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`, `FIREBASE_PROJECT_ID`.
+
+Plain vars in `worker/wrangler.toml`: `GROQ_MODEL` (`openai/gpt-oss-20b`), `AI_DAILY_LIMIT` (`20`), `CONNECT_HOURLY_LIMIT` (`10`), KV binding `SYNCORE_KV`.
+
+## Run
+
+```powershell
+# terminal 1: Worker (local)
+cd worker
+npm run dev          # http://127.0.0.1:8787/health
+
+# terminal 2: app in Expo Go
+cd C:\Projects\syncore
+npx expo start       # scan QR code with Expo Go on the same network
+```
+
+If the phone cannot reach Metro on the LAN, run `npx expo start --tunnel`. When changing `.env`, restart Metro with `npx expo start -c`.
+
+## Test and quality commands
+
+```powershell
+# app (repo root)
+npm run lint
+npm run typecheck
+npm test
+npm run format:check
+npx expo-doctor
+
+# worker
+cd worker
+npm run typecheck
+npm test
+```
+
+## Project structure
+
+```text
+src/app/              Expo Router screens (tabs in (tabs)/, modal new-task)
+src/components/       Shared components (TabBar, PlaceholderScreen)
+src/theme/            Dog Coat tokens (light/dark), contrast helper, ThemeProvider
+src/lib/              config.ts and future shared helpers
+assets/               App icons, splash, dog mark (placeholders until dog art is added)
+docs/BLUEPRINT.md     Approved product, design, backend, and build plan
+worker/               Cloudflare Worker (Hono), currently GET /health only
+```
+
+## Owner setup (filled in as phases finish)
+
+### 1. Dog illustration
+
+Save the approved dog-head illustration to `assets/source/dog-icon.png`. Then regenerate `icon.png` (1024), `adaptive-icon.png` (1024, dog inside center 66% safe zone), `splash-icon.png`, `dog-mark.png` (512 tight crop), and `favicon.png` (48). Record dimensions and source hash here.
+
+Current placeholder source hash: pending real illustration.
+
+### 2. Firebase (Phase 2+)
+
+Create project `syncore` on Spark, enable Email/Password and Google providers, add a Web app, copy config into `.env`. Enable Firestore in production mode. Deploy rules and indexes with Firebase CLI.
+
+### 3. Google Cloud OAuth (Phase 3 and 7)
+
+Configure OAuth consent screen in Testing mode, add owner account as test user, create Web OAuth clients with redirect URIs for Expo Go sign-in and Worker Calendar connect. Details arrive in Phases 3 and 7.
+
+### 4. Groq (Phase 4)
+
+Create a free API key at `https://console.groq.com`, confirm `GROQ_MODEL` is available on the free tier, and put the key in `worker/.dev.vars` or as a Worker secret.
+
+### 5. Cloudflare (Phase 4 and 7)
+
+Create KV namespaces, replace placeholder IDs in `wrangler.toml`, set secrets with `npx wrangler secret put <NAME>`. Never commit `.dev.vars`.
+
+## Known limitations
+
+- Requires Metro running on the PC; no standalone iOS build at $0 (Apple Developer Program costs $99/year) and no store publishing (Google Play costs $25).
+- No home-screen icon in Expo Go; icon assets are prepared for a future build.
+- No managed Firestore backups or exports on Spark; enabling them requires billing.
+- Google OAuth consent screen stays in Testing mode; only added test users can connect Calendar.
+- Free-tier quotas can pause features; the app shows a mapped message and never asks for payment.
+- v1 scope excludes offline edits, search, recurring tasks, two-way Calendar sync, in-app notifications, uploads, payments, sharing/teams, and an admin panel.
+- Google Calendar is one-way only: Syncore writes to a dedicated "Syncore" calendar; edits made in Google Calendar do not flow back.
+
+## Troubleshooting
+
+- **App cannot reach Metro or Worker:** confirm phone and PC are on the same network, or use `npx expo start --tunnel`; confirm `EXPO_PUBLIC_WORKER_URL` points to an address the phone can reach (use the PC LAN IP instead of `127.0.0.1` when testing on a physical phone).
+- **Config error on app start:** read the error; it names the missing `EXPO_PUBLIC_*` variable.
+- **Worker `/health` fails:** run `npm test` and `npm run typecheck` in `worker/`; confirm `wrangler.toml` KV id is replaced for deployed runs.

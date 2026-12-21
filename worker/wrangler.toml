@@ -1,0 +1,13 @@
+name = "syncore-ai"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+GROQ_MODEL = "openai/gpt-oss-20b"
+AI_DAILY_LIMIT = "20"
+CONNECT_HOURLY_LIMIT = "10"
+
+[[kv_namespaces]]
+binding = "SYNCORE_KV"
+id = "00000000000000000000000000000000"
+preview_id = "00000000000000000000000000000000"

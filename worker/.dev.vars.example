@@ -1,0 +1,9 @@
+# Copy to .dev.vars for local development. Never commit .dev.vars.
+# Values come from Groq, Google Cloud OAuth, and your own generated key.
+
+GROQ_API_KEY=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=
+TOKEN_ENCRYPTION_KEY=
+FIREBASE_PROJECT_ID=
