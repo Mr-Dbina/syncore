@@ -48,7 +48,7 @@ const aliceTask = {
 
 const testEnv = await initializeTestEnvironment({
   projectId: 'demo-syncore-rules',
-  firestore: { rules, host: '127.0.0.1', port: 8080 },
+  firestore: { rules, host: '127.0.0.1', port: 8085 },
 });
 
 const alice = testEnv.authenticatedContext('alice').firestore();
