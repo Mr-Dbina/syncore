@@ -2,6 +2,7 @@
 # Values come from Groq, Google Cloud OAuth, and your own generated key.
 
 GROQ_API_KEY=
+# Optional: leave empty to reuse the GOOGLE_AUTH_* client for Calendar (add both redirect URIs to it).
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 GOOGLE_REDIRECT_URI=

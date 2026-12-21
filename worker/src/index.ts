@@ -4,6 +4,7 @@ import type { JWTVerifyGetKey } from 'jose';
 
 import { registerAiRoutes } from './ai';
 import { firebaseJwks, hashUid, verifyFirebaseToken } from './auth';
+import { registerCalendarRoutes } from './calendar';
 import type { AppEnv, Deps, LogEntry } from './context';
 import {
   buildGoogleAuthUrl,
@@ -114,6 +115,7 @@ export function createApp(options: AppOptions = {}) {
   app.get('/health', (c) => c.json(ok({ status: 'ok', version: VERSION })));
 
   registerAiRoutes(app, deps);
+  registerCalendarRoutes(app, deps);
 
   app.post('/v1/auth/google/start', async (c) => {
     const env = c.env;
