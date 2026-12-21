@@ -1,0 +1,109 @@
+import type { Task } from '@/types/domain';
+
+const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+export function pad2(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+export function toLocalDateString(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+export function todayLocalDate(now: Date = new Date()): string {
+  return toLocalDateString(now);
+}
+
+export function isValidDateString(value: string): boolean {
+  const match = DATE_RE.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 2000 || year > 2100) return false;
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+export function isValidTimeString(value: string): boolean {
+  return TIME_RE.test(value);
+}
+
+export function parseLocalDate(value: string): Date {
+  const match = DATE_RE.exec(value);
+  if (!match || !isValidDateString(value)) throw new Error(`Invalid local date: ${value}`);
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+export function addDays(dateString: string, days: number): string {
+  const date = parseLocalDate(dateString);
+  date.setDate(date.getDate() + days);
+  return toLocalDateString(date);
+}
+
+export function nextDateString(dateString: string): string {
+  return addDays(dateString, 1);
+}
+
+export function formatDueDate(dateString: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(
+    parseLocalDate(dateString),
+  );
+}
+
+export function formatDueTime(timeString: string, locale?: string): string {
+  if (!isValidTimeString(timeString)) return timeString;
+  const [hour, minute] = timeString.split(':').map(Number);
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(
+    new Date(2000, 0, 1, hour, minute),
+  );
+}
+
+export function monthRange(year: number, monthIndex: number): { firstDay: string; lastDay: string } {
+  const first = new Date(year, monthIndex, 1);
+  const last = new Date(year, monthIndex + 1, 0);
+  return { firstDay: toLocalDateString(first), lastDay: toLocalDateString(last) };
+}
+
+export function buildTimedEventRange(
+  dueDate: string,
+  dueTime: string,
+  durationMinutes = 30,
+): { start: Date; end: Date } {
+  if (!isValidDateString(dueDate)) throw new Error(`Invalid local date: ${dueDate}`);
+  if (!isValidTimeString(dueTime)) throw new Error(`Invalid local time: ${dueTime}`);
+  const [hour, minute] = dueTime.split(':').map(Number);
+  const start = parseLocalDate(dueDate);
+  start.setHours(hour, minute, 0, 0);
+  const end = new Date(start.getTime() + durationMinutes * 60_000);
+  return { start, end };
+}
+
+export function isOverdue(task: Pick<Task, 'dueDate' | 'status'>, today: string = todayLocalDate()): boolean {
+  return task.dueDate !== null && task.status !== 'done' && task.dueDate < today;
+}
+
+const PRIORITY_RANK: Record<Task['priority'], number> = { high: 0, medium: 1, low: 2 };
+
+export function groupTasksByDate(tasks: Task[]): Record<string, Task[]> {
+  const grouped: Record<string, Task[]> = {};
+  for (const task of tasks) {
+    if (!task.dueDate) continue;
+    (grouped[task.dueDate] ??= []).push(task);
+  }
+  for (const list of Object.values(grouped)) {
+    list.sort((a, b) => {
+      const aTimed = a.dueTime !== null;
+      const bTimed = b.dueTime !== null;
+      if (aTimed !== bTimed) return aTimed ? -1 : 1;
+      if (a.dueTime !== b.dueTime && a.dueTime !== null && b.dueTime !== null) {
+        return a.dueTime < b.dueTime ? -1 : 1;
+      }
+      const rank = PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority];
+      if (rank !== 0) return rank;
+      return (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0);
+    });
+  }
+  return grouped;
+}
