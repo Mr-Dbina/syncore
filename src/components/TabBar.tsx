@@ -3,15 +3,17 @@ import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { copy } from '@/lib/copy';
 import { useTheme } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
+// CMP-21 / B5 icons. Active tab adds a dot under the label so state is not color alone.
 const TAB_META: Record<string, { label: string; icon: IconName; activeIcon: IconName }> = {
-  today: { label: 'Today', icon: 'today-outline', activeIcon: 'today' },
-  calendar: { label: 'Calendar', icon: 'calendar-outline', activeIcon: 'calendar' },
-  projects: { label: 'Projects', icon: 'folder-outline', activeIcon: 'folder' },
-  settings: { label: 'Settings', icon: 'settings-outline', activeIcon: 'settings' },
+  today: { label: copy.tab.today, icon: 'home-outline', activeIcon: 'home' },
+  calendar: { label: copy.tab.calendar, icon: 'calendar-outline', activeIcon: 'calendar' },
+  projects: { label: copy.tab.projects, icon: 'folder-open-outline', activeIcon: 'folder-open' },
+  settings: { label: copy.tab.settings, icon: 'settings-outline', activeIcon: 'settings' },
 };
 
 const TAB_HEIGHT = 64;
@@ -38,7 +40,15 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
           size={24}
           color={focused ? colors.accent : colors.textMuted}
         />
-        <Text style={[styles.label, { color: focused ? colors.accent : colors.textMuted }]}>{meta.label}</Text>
+        <Text
+          style={[
+            styles.label,
+            { color: focused ? colors.accent : colors.textMuted, fontWeight: focused ? '700' : '500' },
+          ]}
+        >
+          {meta.label}
+        </Text>
+        <View style={[styles.dot, { backgroundColor: focused ? colors.accent : 'transparent' }]} />
       </Pressable>
     );
   };
@@ -63,7 +73,7 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
       <View style={styles.slot}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Add task"
+          accessibilityLabel={copy.tab.addLabel}
           onPress={() => router.push('/new-task')}
           style={({ pressed }) => [styles.addButton, { backgroundColor: pressed ? colors.accentHover : colors.accent }]}
         >
@@ -92,12 +102,13 @@ const styles = StyleSheet.create({
   label: {
     fontSize: 11,
     lineHeight: 14,
-    fontWeight: '600',
   },
+  dot: { width: 3, height: 3, borderRadius: 1.5 },
   addButton: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    elevation: 4,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: -18,

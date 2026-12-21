@@ -296,3 +296,18 @@ export async function listTasks(
 export async function listProjectStatuses(uid: string, projectId: string): Promise<Pick<Task, 'status'>[]> {
   return run(uid, where('projectId', '==', projectId), limit(500));
 }
+
+// Writes an already-computed checklist state in one update (used when one edit changes several subtask fields).
+export async function saveChecklist(uid: string, next: Task): Promise<Task> {
+  await updateDoc(taskDoc(uid, next.id), {
+    subtasks: next.subtasks,
+    status: next.status,
+    completedAt: next.completedAt,
+    updatedAt: serverTimestamp(),
+  });
+  return next;
+}
+
+export function newSubtaskId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}

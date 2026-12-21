@@ -116,6 +116,9 @@ const task = {
   saveFailed: "Couldn't save task. Try again.",
   deleteFailed: "Couldn't delete the task. Try again.",
   notesOverLimit: 'Notes can be up to 1,000 characters.',
+  dueDateInvalid: 'Pick a valid due date.',
+  dueTimeInvalid: 'Pick a valid due time.',
+  priorityInvalid: 'Choose High, Medium, or Low.',
   titleRequired: 'Add a title.',
   titleOverLimit: 'Titles can be up to 120 characters.',
   markComplete: 'Mark {title} complete',
@@ -188,8 +191,10 @@ const project = {
   editorName: 'Project name',
   editorCreate: 'Create project',
   editorSave: 'Save name',
-  nameRequired: 'Enter a project name.',
-  nameOverLimit: 'Project names can be up to 60 characters.',
+  editor: {
+    nameRequired: 'Enter a project name.',
+    nameOverLimit: 'Project names can be up to 60 characters.',
+  },
   discard: { title: 'Discard this project?', body: "This project name won't be saved." },
   deleteTitle: 'Delete this project?',
   deleteBody: "Tasks in this project will be kept without a project. This can't be undone.",
@@ -343,3 +348,12 @@ export const copy = {
   settings,
   common: loadingCommon,
 } as const;
+
+// Resolves a dotted copy key such as 'task.titleRequired' (returned by pure validators) to its text.
+export function copyText(key: string): string {
+  let node: unknown = copy;
+  for (const part of key.split('.')) {
+    node = node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined;
+  }
+  return typeof node === 'string' ? node : copy.errors.generic;
+}

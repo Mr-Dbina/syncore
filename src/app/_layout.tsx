@@ -4,8 +4,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { ToastProvider } from '@/components/overlays';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { BootScreen } from '@/features/auth/components/BootScreen';
+import { ProjectsProvider } from '@/features/projects/ProjectsProvider';
 import { ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -65,6 +67,11 @@ function RootNavigator() {
           <Stack.Protected guard={status === 'signedIn'}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="new-task" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="edit-task/[id]" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="project-editor" options={{ presentation: 'modal' }} />
+            <Stack.Screen name="tasks" />
+            <Stack.Screen name="task/[id]" />
+            <Stack.Screen name="project/[id]" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="(auth)" />
@@ -80,7 +87,11 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <ThemeProvider>
         <AuthProvider>
-          <RootNavigator />
+          <ProjectsProvider>
+            <ToastProvider>
+              <RootNavigator />
+            </ToastProvider>
+          </ProjectsProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
