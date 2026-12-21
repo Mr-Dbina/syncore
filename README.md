@@ -15,7 +15,9 @@ Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 ## Status
 
 - Phase 1 (Foundation): code and automated checks complete. Waiting on owner dog illustration and a phone smoke check in Expo Go.
-- Phase 2 (Firebase and Data): rules, indexes, services, and unit tests complete. Rules emulator tests need Java 17 (see Troubleshooting).
+- Phase 2 (Firebase and Data): done. Rules tests pass on the emulator; rules and indexes are deployed to `syncore-2bbac`.
+- Phase 4 (Worker AI): done. `POST /v1/ai/questions` and `/v1/ai/breakdown` are live behind Firebase ID-token auth.
+- Phase 5 (Task core UI): screens built; waiting on the phone gate.
 - Phase 3 (Authentication): email/password and Google sign-in (Worker bridge) complete with unit and component tests. Waiting on live phone checks TEST-1/TEST-2.
 - `assets/icon.png`, `adaptive-icon.png`, `splash-icon.png`, `dog-mark.png`, `favicon.png` are **temporary geometric placeholders** until the owner saves the dog illustration to `assets/source/dog-icon.png`.
 
@@ -24,7 +26,7 @@ Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 - Node.js 22 LTS or newer, npm, Git
 - Expo Go on a physical iOS or Android phone
 - Cloudflare account and `npx wrangler login` (for later phases)
-- Java 17 for Firestore emulator tests (Phase 2; optional fallback documented in blueprint)
+- Java 21+ (25 recommended) for Firestore emulator tests; current firebase-tools rejects older JDKs
 - No global installs required beyond Node and Git
 
 ## Setup
@@ -49,9 +51,9 @@ Copy-Item .dev.vars.example .dev.vars   # fill server secrets; never commit
 | `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Same |
 | `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | Same |
 | `EXPO_PUBLIC_FIREBASE_APP_ID` | Same |
-| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google Cloud OAuth web client (ID token audience) |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Optional. Unused while Google sign-in runs through the Worker bridge |
 | `EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID` | Optional. Unused while Google sign-in runs through the Worker bridge |
-| `EXPO_PUBLIC_WORKER_URL` | Worker base URL. On a physical phone use the PC LAN IP, e.g. `http://192.168.1.20:8787` |
+| `EXPO_PUBLIC_WORKER_URL` | Worker base URL. Default: deployed `https://syncore-ai.<subdomain>.workers.dev`. For local Worker dev on a phone use the PC LAN IP, e.g. `http://192.168.1.20:8787` |
 
 `src/lib/config.ts` fails fast with the name of the first missing variable.
 
@@ -86,7 +88,7 @@ npm run typecheck
 npm test
 npm run format:check
 npx expo-doctor
-npm run test:rules:emulator   # Firestore rules tests (needs Java 17)
+npm run test:rules:emulator   # Firestore rules tests (needs Java 21+, emulator on port 8085)
 npm run seed                  # emulator-only seed; needs SEED_PASSWORD (8+ chars)
 
 # worker
@@ -150,7 +152,11 @@ Create KV namespaces, replace placeholder IDs in `wrangler.toml`, set secrets wi
 
 ## Troubleshooting
 
-- **Firestore rules tests fail to start:** the emulator needs Java 17+. Fallback: deploy rules and run the two-account manual check (Phase 8).
+- **Firestore rules tests fail to start:** the emulator needs Java 21+. Set `JAVA_HOME` to a JDK 25 folder for the run. If port 8085 is busy, change it in `firebase/firebase.json` and `firebase/__tests__/rules.test.ts`.
 - **App cannot reach Metro or Worker:** confirm phone and PC are on the same network, or use `npx expo start --tunnel`; confirm `EXPO_PUBLIC_WORKER_URL` points to an address the phone can reach (use the PC LAN IP instead of `127.0.0.1` when testing on a physical phone).
 - **Config error on app start:** read the error; it names the missing `EXPO_PUBLIC_*` variable.
 - **Worker `/health` fails:** run `npm test` and `npm run typecheck` in `worker/`; confirm `wrangler.toml` KV id is replaced for deployed runs.
+
+## Sample data (development only)
+
+In a development build, Settings shows **Developer tools** with **Load sample data** and **Clear sample data**. Load writes 3 projects and 11 tasks with fixed `sample-` IDs under the signed-in user only. Clear deletes exactly those IDs and never touches tasks you created.

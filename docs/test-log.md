@@ -14,6 +14,12 @@ Record every gate run here: date, phase, command or manual test, result, and not
 | 2026-12-21 | 2+3 | `npm --prefix worker run typecheck` | Pass | |
 | 2026-12-21 | 2+3 | `npm --prefix worker test` | Pass | 2 files, 6 tests (health, googleAuth) |
 | 2026-12-21 | 2 | `npm run test:rules:emulator` (TEST-4) | Not run | Java 1.8 installed; emulator needs Java 17+. Fallback: owner deploys rules, two-account manual check in Phase 8 |
+| 2026-12-22 | 2 | `npm run test:rules:emulator` (TEST-4) | Pass | 6/6 with portable Temurin 25 (`JAVA_HOME`), emulator port 8085 |
+| 2026-12-22 | 2 | `firebase deploy --only firestore:rules,firestore:indexes --project syncore-2bbac` | Pass | Rules released, IDX-1/IDX-2 deployed |
+| 2026-12-22 | 4 | `npm --prefix worker test` | Pass | 4 files, 54 tests (TEST-7, TEST-8, TEST-16, logs) |
+| 2026-12-22 | 4 | `npx wrangler deploy` + live smoke (throwaway account, deleted after) | Pass | no token 401; questions 200 in 1.7 s; breakdown 200 in 0.8 s |
+| 2026-12-22 | 5 | `npm test` | Pass | 12 suites, 102 tests (adds taskLists, TEST-10/11 screens) |
+| 2026-12-22 | 5 | lint, typecheck, format:check, `npx expo-doctor` | Pass | expo-doctor 20/20 |
 
 ## Manual runs (Expo Go on phone)
 
