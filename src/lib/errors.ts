@@ -16,6 +16,7 @@ export type AppErrorCode =
   | 'OFFLINE'
   | 'CLIENT_TIMEOUT'
   | 'INVALID_CREDENTIALS'
+  | 'EMAIL_INVALID'
   | 'EMAIL_IN_USE'
   | 'GOOGLE_COLLISION'
   | 'GOOGLE_UNAVAILABLE'
@@ -57,6 +58,7 @@ const FIREBASE_AUTH_CODES: Record<string, AppErrorCode> = {
   'auth/wrong-password': 'INVALID_CREDENTIALS',
   'auth/user-not-found': 'INVALID_CREDENTIALS',
   'auth/invalid-login-credentials': 'INVALID_CREDENTIALS',
+  'auth/invalid-email': 'EMAIL_INVALID',
   'auth/email-already-in-use': 'EMAIL_IN_USE',
   'auth/account-exists-with-different-credential': 'GOOGLE_COLLISION',
   'auth/network-request-failed': 'OFFLINE',
@@ -91,6 +93,8 @@ export function toAppError(error: unknown): AppError {
   switch (FIREBASE_AUTH_CODES[code]) {
     case 'INVALID_CREDENTIALS':
       return new AppError('INVALID_CREDENTIALS', copy.auth.signIn.invalid, false);
+    case 'EMAIL_INVALID':
+      return new AppError('EMAIL_INVALID', copy.validation.email, false);
     case 'EMAIL_IN_USE':
       return new AppError('EMAIL_IN_USE', copy.validation.emailInUse, false);
     case 'GOOGLE_COLLISION':

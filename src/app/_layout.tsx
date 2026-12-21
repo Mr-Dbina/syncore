@@ -1,9 +1,11 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { BootScreen } from '@/features/auth/components/BootScreen';
 import { ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {
@@ -12,23 +14,63 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 
 function RootNavigator() {
   const { colors, scheme, hydrated } = useTheme();
+  const { status, profileError, retryProfile, signOut } = useAuth();
+  const [bootBusy, setBootBusy] = useState(false);
 
   useEffect(() => {
     if (hydrated) SplashScreen.hideAsync().catch(() => {});
   }, [hydrated]);
 
+  const retry = async () => {
+    setBootBusy(true);
+    try {
+      await retryProfile();
+    } finally {
+      setBootBusy(false);
+    }
+  };
+
+  const signOutFromBoot = async () => {
+    setBootBusy(true);
+    try {
+      await signOut();
+    } catch {
+      // A failed sign out keeps the profile error actions available.
+    } finally {
+      setBootBusy(false);
+    }
+  };
+
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.bg },
-        }}
-      >
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="new-task" options={{ presentation: 'modal' }} />
-      </Stack>
+      {status === 'bootstrapping' ? (
+        <BootScreen
+          error={profileError}
+          busy={bootBusy}
+          onRetry={() => {
+            void retry();
+          }}
+          onSignOut={() => {
+            void signOutFromBoot();
+          }}
+        />
+      ) : (
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.bg },
+          }}
+        >
+          <Stack.Protected guard={status === 'signedIn'}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="new-task" options={{ presentation: 'modal' }} />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'signedOut'}>
+            <Stack.Screen name="(auth)" />
+          </Stack.Protected>
+        </Stack>
+      )}
     </>
   );
 }
@@ -37,7 +79,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <RootNavigator />
+        <AuthProvider>
+          <RootNavigator />
+        </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

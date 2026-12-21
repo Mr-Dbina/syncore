@@ -1,0 +1,287 @@
+import {
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithCredential,
+  signInWithEmailAndPassword,
+  signOut as firebaseSignOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking } from 'react-native';
+
+import { copy } from '@/lib/copy';
+import { AppError, toAppError } from '@/lib/errors';
+import { auth } from '@/lib/firebase';
+import type { UserProfile } from '@/types/domain';
+
+import { pollGoogleBridge, startGoogleBridge } from './googleBridge';
+import { ensureUserProfile } from './profileService';
+import { normalizeEmail } from './validation';
+
+export type AuthStatus = 'bootstrapping' | 'signedOut' | 'signedIn';
+
+export interface AuthContextValue {
+  user: User | null;
+  profile: UserProfile | null;
+  status: AuthStatus;
+  profileError: AppError | null;
+  signInEmail: (email: string, password: string) => Promise<void>;
+  registerEmail: (name: string, email: string, password: string) => Promise<void>;
+  signInGoogle: () => Promise<void>;
+  sendReset: (email: string) => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  retryProfile: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+const PROFILE_RETRY_DELAYS_MS = [300, 700];
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+async function ensureProfileWithRetry(user: User, nameOverride?: string): Promise<UserProfile> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= PROFILE_RETRY_DELAYS_MS.length; attempt += 1) {
+    try {
+      return await ensureUserProfile(user.uid, {
+        displayName: nameOverride ?? user.displayName,
+        email: user.email ?? '',
+      });
+    } catch (error) {
+      lastError = error;
+      if (attempt < PROFILE_RETRY_DELAYS_MS.length) await wait(PROFILE_RETRY_DELAYS_MS[attempt]);
+    }
+  }
+  throw toAppError(lastError);
+}
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [status, setStatus] = useState<AuthStatus>('bootstrapping');
+  const [profileError, setProfileError] = useState<AppError | null>(null);
+
+  const activeUidRef = useRef<string | null>(null);
+  const signedInUidRef = useRef<string | null>(null);
+  const profileRunRef = useRef(0);
+  const pendingNameRef = useRef<{ email: string; name: string } | null>(null);
+  const googleAttemptRef = useRef(0);
+  const inFlightProfileRef = useRef<{ key: string; promise: Promise<UserProfile> } | null>(null);
+
+  const ensureProfile = useCallback((firebaseUser: User, nameOverride?: string): Promise<UserProfile> => {
+    const key = `${firebaseUser.uid}|${nameOverride ?? firebaseUser.displayName ?? ''}|${firebaseUser.email ?? ''}`;
+    const current = inFlightProfileRef.current;
+    if (current?.key === key) return current.promise;
+
+    const promise = ensureProfileWithRetry(firebaseUser, nameOverride);
+    inFlightProfileRef.current = { key, promise };
+    promise
+      .finally(() => {
+        if (inFlightProfileRef.current?.promise === promise) inFlightProfileRef.current = null;
+      })
+      .catch(() => {
+        // Caller handles the rejection; this only clears the in-flight cache.
+      });
+    return promise;
+  }, []);
+
+  const loadProfile = useCallback(
+    async (firebaseUser: User, nameOverride?: string): Promise<void> => {
+      const run = ++profileRunRef.current;
+      const uid = firebaseUser.uid;
+      setProfileError(null);
+      try {
+        const loaded = await ensureProfile(firebaseUser, nameOverride);
+        if (activeUidRef.current !== uid || profileRunRef.current !== run) return;
+        signedInUidRef.current = uid;
+        setUser(firebaseUser);
+        setProfile(loaded);
+        setProfileError(null);
+        setStatus('signedIn');
+      } catch (error) {
+        if (activeUidRef.current !== uid || profileRunRef.current !== run) return;
+        if (signedInUidRef.current === uid) return;
+        setUser(firebaseUser);
+        setProfile(null);
+        setProfileError(toAppError(error));
+      }
+    },
+    [ensureProfile],
+  );
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (!firebaseUser) {
+        activeUidRef.current = null;
+        signedInUidRef.current = null;
+        profileRunRef.current += 1;
+        pendingNameRef.current = null;
+        inFlightProfileRef.current = null;
+        setUser(null);
+        setProfile(null);
+        setProfileError(null);
+        setStatus('signedOut');
+        return;
+      }
+
+      activeUidRef.current = firebaseUser.uid;
+      const pending = pendingNameRef.current;
+      const email = normalizeEmail(firebaseUser.email ?? '');
+      const nameOverride = pending && pending.email === email ? pending.name : undefined;
+      if (signedInUidRef.current !== firebaseUser.uid) setStatus('bootstrapping');
+      void loadProfile(firebaseUser, nameOverride);
+    });
+    return unsubscribe;
+  }, [loadProfile]);
+
+  const signInEmail = useCallback(async (email: string, password: string): Promise<void> => {
+    try {
+      await signInWithEmailAndPassword(auth, normalizeEmail(email), password);
+    } catch (error) {
+      throw toAppError(error);
+    }
+  }, []);
+
+  const registerEmail = useCallback(
+    async (name: string, email: string, password: string): Promise<void> => {
+      const trimmedName = name.trim();
+      const normalizedEmail = normalizeEmail(email);
+      pendingNameRef.current = { email: normalizedEmail, name: trimmedName };
+      try {
+        const credential = await createUserWithEmailAndPassword(auth, normalizedEmail, password);
+        await updateProfile(credential.user, { displayName: trimmedName });
+        await ensureProfile(credential.user, trimmedName);
+        await loadProfile(credential.user, trimmedName);
+        pendingNameRef.current = null;
+      } catch (error) {
+        pendingNameRef.current = null;
+        throw toAppError(error);
+      }
+    },
+    [ensureProfile, loadProfile],
+  );
+
+  const retryProfile = useCallback(async (): Promise<void> => {
+    const current = auth.currentUser;
+    if (!current) return;
+    activeUidRef.current = current.uid;
+    signedInUidRef.current = null;
+    setStatus('bootstrapping');
+    pendingNameRef.current = null;
+    inFlightProfileRef.current = null;
+    await loadProfile(current);
+  }, [loadProfile]);
+
+  const refreshProfile = useCallback(async (): Promise<void> => {
+    const current = auth.currentUser;
+    if (!current) return;
+    if (signedInUidRef.current !== current.uid) {
+      await retryProfile();
+      return;
+    }
+    try {
+      const loaded = await ensureUserProfile(current.uid, {
+        displayName: current.displayName,
+        email: current.email ?? '',
+      });
+      if (activeUidRef.current === current.uid) setProfile(loaded);
+    } catch (error) {
+      throw toAppError(error);
+    }
+  }, [retryProfile]);
+
+  const signOut = useCallback(async (): Promise<void> => {
+    googleAttemptRef.current += 1;
+    try {
+      await firebaseSignOut(auth);
+    } catch (error) {
+      throw toAppError(error);
+    }
+    activeUidRef.current = null;
+    signedInUidRef.current = null;
+    profileRunRef.current += 1;
+    pendingNameRef.current = null;
+    inFlightProfileRef.current = null;
+    setUser(null);
+    setProfile(null);
+    setProfileError(null);
+    setStatus('signedOut');
+  }, []);
+
+  const sendReset = useCallback(async (email: string): Promise<void> => {
+    try {
+      await sendPasswordResetEmail(auth, normalizeEmail(email));
+    } catch (error) {
+      const mapped = toAppError(error);
+      if (mapped.code === 'OFFLINE' || mapped.code === 'RATE_LIMITED') throw mapped;
+      // Unknown accounts and other non-operational results stay neutral so reset never reveals account existence.
+    }
+  }, []);
+
+  const signInGoogle = useCallback(async (): Promise<void> => {
+    const attempt = ++googleAttemptRef.current;
+    try {
+      const { url, state } = await startGoogleBridge();
+      try {
+        await Linking.openURL(url);
+      } catch {
+        throw new AppError('GOOGLE_UNAVAILABLE', copy.auth.signIn.googleUnavailable, false);
+      }
+      const idToken = await pollGoogleBridge(state, {
+        isCancelled: () => googleAttemptRef.current !== attempt,
+      });
+      if (googleAttemptRef.current !== attempt) throw new AppError('GOOGLE_CANCELLED', '', false);
+      const credential = GoogleAuthProvider.credential(idToken);
+      await signInWithCredential(auth, credential);
+    } catch (error) {
+      const mapped = toAppError(error);
+      if (mapped.code === 'GOOGLE_CANCELLED') return;
+      throw mapped;
+    }
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      profile,
+      status,
+      profileError,
+      signInEmail,
+      registerEmail,
+      signInGoogle,
+      sendReset,
+      signOut,
+      refreshProfile,
+      retryProfile,
+    }),
+    [
+      user,
+      profile,
+      status,
+      profileError,
+      signInEmail,
+      registerEmail,
+      signInGoogle,
+      sendReset,
+      signOut,
+      refreshProfile,
+      retryProfile,
+    ],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error('useAuth must be used inside AuthProvider');
+  return context;
+}

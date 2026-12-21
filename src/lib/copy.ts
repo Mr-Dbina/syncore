@@ -1,3 +1,13 @@
+const app = {
+  name: 'Syncore',
+  tagline: 'Small steps, sorted.',
+} as const;
+
+const action = {
+  back: 'Go back',
+  tryAgain: 'Try again',
+} as const;
+
 const auth = {
   signIn: {
     title: 'Sign in',
@@ -9,6 +19,9 @@ const auth = {
     invalid: 'Email or password is incorrect.',
     googleCollision: 'An account already uses this email. Sign in with your password instead.',
     googleUnavailable: "Google sign-in isn't available right now. Try again later.",
+    or: 'or',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
   },
   register: {
     title: 'Create your account',
@@ -26,7 +39,12 @@ const auth = {
     body: "Enter your email and we'll send a reset link if an account exists.",
     submit: 'Send reset link',
     sent: 'If an account exists for that email, a reset link is on its way.',
+    back: 'Back to sign in',
   },
+  profileError: {
+    title: "Couldn't load your profile.",
+  },
+  loading: 'Loading Syncore',
 } as const;
 
 const validation = {
@@ -45,4 +63,9 @@ const errors = {
   permissionDenied: "You don't have access to this data.",
 } as const;
 
-export const copy = { auth, validation, errors } as const;
+const settings = {
+  signOut: 'Sign out',
+  signingOut: 'Signing out...',
+} as const;
+
+export const copy = { app, action, auth, validation, errors, settings } as const;

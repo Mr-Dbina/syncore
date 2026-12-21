@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -5,7 +6,7 @@ import { radius, spacing, typography, useTheme } from '@/theme';
 
 const dogMark = require('../../assets/dog-mark.png');
 
-export function PlaceholderScreen({ title, note }: { title: string; note: string }) {
+export function PlaceholderScreen({ title, note, children }: { title: string; note: string; children?: ReactNode }) {
   const { colors, scheme, preference, setPreference } = useTheme();
 
   return (
@@ -36,6 +37,7 @@ export function PlaceholderScreen({ title, note }: { title: string; note: string
             {option === 'system' ? 'System' : option === 'light' ? 'Light' : 'Dark'}
           </Text>
         ))}
+        {children}
       </View>
     </SafeAreaView>
   );
