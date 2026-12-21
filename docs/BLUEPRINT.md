@@ -3807,7 +3807,7 @@ Update this table as phases complete. Gate evidence must name the command output
 
 | Phase | Name | Status | Gate evidence | Blockers / notes | Last updated |
 |---|---|---|---|---|---|
-| 1 | Foundation | Not started | Pending: lint, typecheck, tests, expo-doctor, `/health`, Expo Go placeholder tabs, dog assets present | Owner must save dog illustration to `assets/source/dog-icon.png` before P1-4; Node, Git, Cloudflare login ready | 2026-12-21 |
+| 1 | Foundation | In progress | Passing: lint, typecheck, format:check, jest 3/3, expo-doctor 20/20, worker typecheck + vitest 1/1, `wrangler dev` `GET /health` 200. Pending: real dog illustration, Expo Go phone smoke check | Temporary placeholder icons in `assets/` until `assets/source/dog-icon.png` is supplied; commit `4293890` | 2026-12-21 |
 | 2 | Firebase and Data | Not started | Pending: unit tests, rules emulator tests, double seed, index deploy | Needs Firebase project `syncore` Spark setup and local `.env`; Java 17 for emulator | 2026-12-21 |
 | 3 | Authentication | Not started | Pending: auth component/unit tests + manual TEST-1/TEST-2 in Expo Go | Needs Google Cloud Expo redirect URI and Auth providers enabled | 2026-12-21 |
 | 4 | Worker AI | Not started | Pending: worker typecheck/tests for auth, API-2, API-3, retries, limits, 413 | Needs Groq free API key and confirmed `GROQ_MODEL` | 2026-12-21 |
