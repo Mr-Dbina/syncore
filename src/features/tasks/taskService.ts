@@ -6,15 +6,20 @@ import {
   limit,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   updateDoc,
+  where,
+  type QueryConstraint,
 } from 'firebase/firestore';
 
 import { AppError } from '@/lib/errors';
+import { db } from '@/lib/firebase';
 import { taskDoc, tasksCol } from '@/lib/paths';
 import { toDate } from '@/lib/timestamps';
 import type { Subtask, Task, TaskInput } from '@/types/domain';
 
+import { buildToday, mergeTaskLists, type StatusFilter, type TodaySummary } from './taskLists';
 import {
   addSubtask,
   changeSubtaskPriority,
@@ -200,6 +205,7 @@ export async function deleteTaskSubtask(
   return next;
 }
 
+// OP-9: re-reads the task in a transaction and aborts with CONFLICT if a checklist already exists.
 export async function saveGeneratedSubtasks(
   uid: string,
   taskId: string,
@@ -207,28 +213,86 @@ export async function saveGeneratedSubtasks(
   makeId: () => string,
   now: Date = new Date(),
 ): Promise<Task> {
-  const snapshot = await getDoc(taskDoc(uid, taskId));
-  if (!snapshot.exists()) throw new AppError('NOT_FOUND', "We couldn't find that.");
-  const existing = mapTask(snapshot.id, snapshot.data());
-  if (existing.subtasks.length > 0) {
-    throw new AppError('CONFLICT', 'This task already has a checklist.');
-  }
   const subtasks = normalizeAiSubtasks(items, makeId);
-  const next = withSubtasks({ ...existing, status: 'todo', completedAt: null }, sortSubtasks(subtasks), now);
-  await updateDoc(taskDoc(uid, taskId), {
-    subtasks: subtasks.map((item) => ({ ...item, isDone: false })),
-    status: 'todo',
-    completedAt: null,
-    updatedAt: serverTimestamp(),
+  return runTransaction(db, async (transaction) => {
+    const ref = taskDoc(uid, taskId);
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new AppError('NOT_FOUND', "We couldn't find that.");
+    const existing = mapTask(snapshot.id, snapshot.data());
+    if (existing.subtasks.length > 0) throw new AppError('CONFLICT', 'This task already has a checklist.');
+    const next = withSubtasks({ ...existing, status: 'todo', completedAt: null }, sortSubtasks(subtasks), now);
+    transaction.update(ref, {
+      subtasks: next.subtasks,
+      status: next.status,
+      completedAt: null,
+      updatedAt: serverTimestamp(),
+    });
+    return { ...next, completedAt: null };
   });
-  return { ...next, completedAt: null };
 }
 
 export async function deleteTask(uid: string, taskId: string): Promise<void> {
   await deleteDoc(taskDoc(uid, taskId));
 }
 
-export async function listTasks(uid: string): Promise<Task[]> {
-  const snapshot = await getDocs(query(tasksCol(uid), orderBy('createdAt', 'desc'), limit(MAX_LIST)));
+async function run(uid: string, ...constraints: QueryConstraint[]): Promise<Task[]> {
+  const snapshot = await getDocs(query(tasksCol(uid), ...constraints));
   return snapshot.docs.map((item) => mapTask(item.id, item.data()));
+}
+
+const OVERDUE_LIMIT = 50;
+
+// Q-1a (two status queries, IDX-1) and Q-1b, merged client-side.
+export async function listToday(uid: string, today: string): Promise<TodaySummary> {
+  const [todo, inProgress, dueToday] = await Promise.all([
+    run(
+      uid,
+      where('status', '==', 'todo'),
+      where('dueDate', '<', today),
+      orderBy('dueDate', 'asc'),
+      limit(OVERDUE_LIMIT),
+    ),
+    run(
+      uid,
+      where('status', '==', 'in_progress'),
+      where('dueDate', '<', today),
+      orderBy('dueDate', 'asc'),
+      limit(OVERDUE_LIMIT),
+    ),
+    run(uid, where('dueDate', '==', today), limit(MAX_LIST)),
+  ]);
+  return buildToday([todo, inProgress], dueToday, OVERDUE_LIMIT);
+}
+
+export const MONTH_LIMIT = 300;
+
+// Q-2: one visible month only.
+export async function listMonth(uid: string, firstDay: string, lastDay: string): Promise<Task[]> {
+  return run(
+    uid,
+    where('dueDate', '>=', firstDay),
+    where('dueDate', '<=', lastDay),
+    orderBy('dueDate', 'asc'),
+    limit(MONTH_LIMIT),
+  );
+}
+
+// Q-3 (and Q-7 with projectId): dated and undated queries in parallel; either failing fails the whole list.
+export async function listTasks(
+  uid: string,
+  options: { status?: StatusFilter; projectId?: string } = {},
+): Promise<{ tasks: Task[]; truncated: boolean }> {
+  const scope: QueryConstraint[] = [];
+  if (options.projectId) scope.push(where('projectId', '==', options.projectId));
+  if (options.status && options.status !== 'all') scope.push(where('status', '==', options.status));
+  const [dated, undated] = await Promise.all([
+    run(uid, ...scope, where('dueDate', '!=', null), orderBy('dueDate', 'asc'), limit(MAX_LIST + 1)),
+    run(uid, ...scope, where('dueDate', '==', null), limit(MAX_LIST)),
+  ]);
+  return mergeTaskLists(dated, undated, MAX_LIST);
+}
+
+// Q-6: status per project task, used for project progress counts.
+export async function listProjectStatuses(uid: string, projectId: string): Promise<Pick<Task, 'status'>[]> {
+  return run(uid, where('projectId', '==', projectId), limit(500));
 }

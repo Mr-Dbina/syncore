@@ -147,3 +147,18 @@ export const typography = {
   label: { size: 13, lineHeight: 18, weight: '600' },
   caption: { size: 12, lineHeight: 16, weight: '400' },
 } as const;
+
+// Doc 3 B3 type scale, used by Phase 5+ screens. The older `typography` names above stay for the approved auth screens.
+export const textStyles = {
+  display: { fontSize: 32, lineHeight: 38, fontWeight: '700' },
+  h1: { fontSize: 28, lineHeight: 34, fontWeight: '700' },
+  h2: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
+  h3: { fontSize: 17, lineHeight: 24, fontWeight: '600' },
+  body: { fontSize: 16, lineHeight: 24, fontWeight: '400' },
+  bodySmall: { fontSize: 14, lineHeight: 20, fontWeight: '400' },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500' },
+  numeric: { fontSize: 16, lineHeight: 20, fontWeight: '600', fontVariant: ['tabular-nums'] },
+} as const;
+
+export type TextVariant = keyof typeof textStyles;

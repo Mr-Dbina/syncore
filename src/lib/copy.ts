@@ -5,8 +5,275 @@ const app = {
 
 const action = {
   back: 'Go back',
+  close: 'Close',
+  cancel: 'Cancel',
+  save: 'Save',
   tryAgain: 'Try again',
+  retry: 'Retry',
+  done: 'Done',
+  ok: 'OK',
+  edit: 'Edit',
+  delete: 'Delete',
+  addTask: 'Add a task',
+  more: 'More actions',
 } as const;
+
+const tab = {
+  today: 'Today',
+  calendar: 'Calendar',
+  add: 'Add',
+  addLabel: 'Add task',
+  projects: 'Projects',
+  settings: 'Settings',
+} as const;
+
+const toast = {
+  checklistSaved: 'Checklist saved',
+  saved: 'Changes saved',
+  saveFailed: "Couldn't save change. Try again.",
+  taskDeleted: 'Task deleted',
+  projectDeleted: 'Project deleted',
+} as const;
+
+const today = {
+  greeting: {
+    morning: 'Good morning, {name}',
+    afternoon: 'Good afternoon, {name}',
+    evening: 'Good evening, {name}',
+  },
+  progressTitle: "Today's progress",
+  progressCount: '{done} of {total} complete',
+  statsOverdue: 'Overdue',
+  statsToday: 'Due today',
+  sectionOverdue: 'Overdue',
+  sectionToday: 'Today',
+  seeAll: 'See all tasks',
+  overdueLimit: 'Showing the first 100 overdue tasks.',
+  emptyTitle: 'Nothing due today.',
+  emptyBody: 'Add a task or enjoy the quiet.',
+  loading: "Loading today's tasks",
+  errorTitle: "Couldn't load today.",
+  errorBody: 'Check your connection and try again.',
+} as const;
+
+const tasks = {
+  title: 'All Tasks',
+  count: '{count} tasks',
+  countOne: '1 task',
+  filterGroup: 'Filter tasks',
+  filter: { all: 'All', todo: 'To do', in_progress: 'In progress', done: 'Done' },
+  empty: {
+    all: { title: 'No tasks yet.', body: 'Add your first task and decide whether to break it down.' },
+    todo: { title: 'Nothing to do.', body: "Tasks you haven't started show up here." },
+    in_progress: { title: 'Nothing in progress.', body: 'Start a checklist or tick a step to see tasks here.' },
+    done: { title: 'Nothing done yet.', body: 'Tick a task or its checklist to finish it.' },
+  },
+  limitBanner: 'Showing the first 100 tasks. Finish or delete tasks to see the rest.',
+  loading: 'Loading tasks',
+  errorTitle: "Couldn't load tasks.",
+  errorBody: 'Check your connection and try again.',
+  group: { overdue: 'Overdue', today: 'Today', tomorrow: 'Tomorrow', upcoming: 'Upcoming', noDate: 'No due date' },
+  overdueMarker: 'Overdue',
+  syncedIcon: 'Synced to Google Calendar',
+} as const;
+
+const task = {
+  newTitle: 'New task',
+  editTitle: 'Edit task',
+  field: {
+    title: 'Title',
+    notes: 'Notes',
+    notesPlaceholder: 'Optional details or context',
+    dueDate: 'Due date',
+    dueTime: 'Due time',
+    noDueDate: 'No due date',
+    noDueTime: 'No due time',
+    timeNeedsDate: 'Add a due date first',
+    priority: 'Priority',
+    project: 'Project',
+    clearDate: 'Clear due date',
+    clearTime: 'Clear due time',
+  },
+  priority: { high: 'High', medium: 'Medium', low: 'Low' },
+  status: { todo: 'To do', in_progress: 'In progress', done: 'Done' },
+  projectNone: 'No project',
+  addedTo: 'Added to {project}',
+  save: 'Save task',
+  saveChanges: 'Save changes',
+  saving: 'Saving...',
+  deleteAction: 'Delete task',
+  deleteConfirm: {
+    title: 'Delete this task?',
+    body: "This removes the task and its checklist. This can't be undone.",
+    confirm: 'Delete task',
+  },
+  discard: {
+    title: 'Discard this task?',
+    body: "Your changes won't be saved.",
+    confirm: 'Discard',
+    keep: 'Keep editing',
+  },
+  saveFailed: "Couldn't save task. Try again.",
+  deleteFailed: "Couldn't delete the task. Try again.",
+  notesOverLimit: 'Notes can be up to 1,000 characters.',
+  titleRequired: 'Add a title.',
+  titleOverLimit: 'Titles can be up to 120 characters.',
+  markComplete: 'Mark {title} complete',
+  markIncomplete: 'Mark {title} not complete',
+  cardLabel: '{title}, {priority} priority, {due}, {status}',
+  noDue: 'no due date',
+  due: 'due {date}',
+  subtaskCount: '{done}/{total}',
+  notFoundTitle: "We couldn't find that.",
+  notFoundBody: 'It may have been removed.',
+  loading: 'Loading task',
+  errorTitle: "Couldn't load this task.",
+  detail: {
+    checklist: 'Checklist',
+    progress: '{done} of {total} done',
+    addSubtask: 'Add subtask',
+    subtaskLimit: 'A task can hold up to 30 subtasks.',
+    notesLabel: 'Notes',
+    emptyChecklist: 'No steps yet. Add the first one.',
+    progressLabel: 'Checklist progress',
+  },
+} as const;
+
+const subtask = {
+  addTitle: 'Add subtask',
+  editTitle: 'Edit subtask',
+  field: { title: 'Step', priority: 'Priority', estimate: 'Estimate', estimateUnit: 'min' },
+  estimateValue: '{minutes} min',
+  decrease: 'Decrease estimate',
+  increase: 'Increase estimate',
+  moveUp: 'Move {title} up',
+  moveDown: 'Move {title} down',
+  moveBlockedTop: "Can't move higher in {priority} priority",
+  moveBlockedBottom: "Can't move lower in {priority} priority",
+  movedUp: 'Moved {title} up',
+  movedDown: 'Moved {title} down',
+  menu: 'More actions for {title}',
+  menuEdit: 'Edit step',
+  menuChangePriority: 'Change priority',
+  menuDelete: 'Delete step',
+  deleteConfirm: { title: 'Delete this step?', body: 'The rest of your checklist stays as it is.' },
+  markDone: 'Mark {title} done',
+  done: 'Done',
+  titleRequired: 'Add a step title.',
+  titleOverLimit: 'Steps can be up to 120 characters.',
+  estimateRange: 'Use 5 to 480 minutes.',
+} as const;
+
+const projects = {
+  title: 'Projects',
+  new: 'New project',
+  emptyTitle: 'No projects yet.',
+  emptyBody: 'Group related tasks into a simple project.',
+  cardCount: '{done} of {total} tasks done',
+  cardLabel: '{name}, {done} of {total} tasks done',
+  loading: 'Loading projects',
+  errorTitle: "Couldn't load projects.",
+  errorBody: 'Check your connection and try again.',
+  countsNote: 'Task counts show for the first 20 projects. Open a project to see its progress.',
+  limit: "You've reached 100 projects. Delete one to add another.",
+  countPending: 'Open to see progress',
+} as const;
+
+const project = {
+  tasksProgress: '{done} of {total} tasks done',
+  emptyTitle: 'No tasks in this project yet.',
+  emptyBody: 'Add a task and it will be grouped here.',
+  editorNewTitle: 'New project',
+  editorRenameTitle: 'Rename project',
+  editorName: 'Project name',
+  editorCreate: 'Create project',
+  editorSave: 'Save name',
+  nameRequired: 'Enter a project name.',
+  nameOverLimit: 'Project names can be up to 60 characters.',
+  discard: { title: 'Discard this project?', body: "This project name won't be saved." },
+  deleteTitle: 'Delete this project?',
+  deleteBody: "Tasks in this project will be kept without a project. This can't be undone.",
+  deleteConfirm: 'Delete project',
+  deleteFailed: "Couldn't delete the project. Try again.",
+  renameAction: 'Rename project',
+  saveFailed: "Couldn't save the project. Try again.",
+  pickerTitle: 'Choose a project',
+  loading: 'Loading project',
+  errorTitle: "Couldn't load this project.",
+} as const;
+
+const calendar = {
+  title: 'Calendar',
+  today: 'Today',
+  prevMonth: 'Previous month',
+  nextMonth: 'Next month',
+  anytime: 'Anytime',
+  cellTasks: '{date}: {count} tasks due',
+  cellOneTask: '{date}: 1 task due',
+  cellNone: '{date}: no tasks due',
+  todayHint: 'Today',
+  emptyTitle: 'No tasks due this day.',
+  emptyBody: 'Add a task for {date}.',
+  emptyCta: 'Add task',
+  loading: 'Loading calendar',
+  errorTitle: "Couldn't load this month.",
+  errorBody: 'Check your connection and try again.',
+  monthLoading: 'Loading tasks for {month}',
+  limit: 'This month has more than 300 tasks. Some dots may be incomplete.',
+} as const;
+
+const settings = {
+  title: 'Settings',
+  profile: 'Profile',
+  editName: 'Edit name',
+  nameLabel: 'Display name',
+  nameSaved: 'Name updated',
+  nameFailed: "Couldn't update your name. Try again.",
+  appearance: 'Appearance',
+  theme: 'Theme',
+  themeOptions: { system: 'System', light: 'Light', dark: 'Dark' },
+  themeHelper: 'System follows your phone setting.',
+  account: 'Account',
+  signOut: 'Sign out',
+  signingOut: 'Signing out...',
+  about: 'About',
+  version: 'Syncore {version}',
+  aiDataLink: 'How AI uses your data',
+  privacyLink: 'Privacy',
+  aiDataBody: [
+    'AI only runs when you tap "Yes, break it down" on a task.',
+    "Then this task's title, notes, priority, due date, and your five answers are sent through Syncore's server to the AI service to write questions and a checklist.",
+    "Nothing is sent when you say no. Syncore doesn't use your tasks to train AI, and the AI service doesn't keep them for Syncore.",
+  ],
+  privacyBody: [
+    'Syncore stores your name, email, projects, and tasks in your own private space. Only you can read them.',
+    'If you connect Google Calendar, Syncore keeps an encrypted Google access key on its server and only writes events into a calendar named Syncore.',
+    'Syncore has no ads and no analytics. Deleting your account removes your data.',
+  ],
+  dev: {
+    title: 'Developer tools',
+    note: 'Only visible in development builds.',
+    load: 'Load sample data',
+    clear: 'Clear sample data',
+    loaded: 'Sample data loaded',
+    cleared: 'Sample data cleared',
+    failed: "Couldn't update sample data. Try again.",
+  },
+} as const;
+
+const validationAll = {
+  name: 'Enter a name of 1 to 80 characters.',
+  email: 'Enter a valid email address.',
+  password: 'Use 8 to 128 characters.',
+  passwordMatch: "Passwords don't match.",
+  emailInUse: 'An account already uses this email. Sign in instead.',
+} as const;
+
+const loadingCommon = { loading: 'Loading' } as const;
+
+export function fmt(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+}
 
 const auth = {
   signIn: {
@@ -48,13 +315,7 @@ const auth = {
   loading: 'Loading Syncore',
 } as const;
 
-const validation = {
-  name: 'Enter a name of 1 to 80 characters.',
-  email: 'Enter a valid email address.',
-  password: 'Use 8 to 128 characters.',
-  passwordMatch: "Passwords don't match.",
-  emailInUse: 'An account already uses this email. Sign in instead.',
-} as const;
+const validation = validationAll;
 
 const errors = {
   offlineForm: "You're offline. Connect to the internet and try again.",
@@ -64,9 +325,21 @@ const errors = {
   permissionDenied: "You don't have access to this data.",
 } as const;
 
-const settings = {
-  signOut: 'Sign out',
-  signingOut: 'Signing out...',
+export const copy = {
+  app,
+  action,
+  tab,
+  toast,
+  today,
+  tasks,
+  task,
+  subtask,
+  projects,
+  project,
+  calendar,
+  auth,
+  validation,
+  errors,
+  settings,
+  common: loadingCommon,
 } as const;
-
-export const copy = { app, action, auth, validation, errors, settings } as const;
