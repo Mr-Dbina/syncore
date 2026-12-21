@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -10,6 +10,7 @@ import {
   AppText,
   Card,
   Checkbox,
+  DogMark,
   ErrorState,
   IconButton,
   PriorityPill,
@@ -56,7 +57,7 @@ interface EditorState {
 }
 
 export default function TaskDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, showAiOffer } = useLocalSearchParams<{ id: string; showAiOffer?: string }>();
   const router = useRouter();
   const toast = useToast();
   const { colors, scheme } = useTheme();
@@ -75,12 +76,18 @@ export default function TaskDetailScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  // SCR-9 shows once after a new task is saved; the param is cleared so back/reload never reshows it.
+  const [offerOpen, setOfferOpen] = useState(showAiOffer === '1');
+  useEffect(() => {
+    if (showAiOffer === '1') router.setParams({ showAiOffer: undefined });
+  }, [showAiOffer, router]);
 
   // Optimistic write: show the new state, revert and toast on failure. One write at a time.
   const mutate = async (next: Task, onDone?: () => void) => {
     if (!user || !task || savingRef.current) return false;
     savingRef.current = true;
     setSaving(true);
+    setOfferOpen(false);
     const previous = task;
     loaded.setData(() => next);
     try {
@@ -354,6 +361,17 @@ export default function TaskDetailScreen() {
           );
         })}
 
+        {task.subtasks.length === 0 ? (
+          <Card style={styles.aiCard}>
+            <DogMark size={48} />
+            <AppText variant="h3">{copy.task.detail.aiTitle}</AppText>
+            <AppText variant="bodySmall" muted>
+              {copy.task.detail.aiBody}
+            </AppText>
+            <AppButton label={copy.task.detail.aiCta} icon="sparkles-outline" onPress={() => setOfferOpen(true)} />
+          </Card>
+        ) : null}
+
         <AppButton
           label={copy.task.detail.addSubtask}
           variant="ghost"
@@ -373,6 +391,26 @@ export default function TaskDetailScreen() {
           onPress={() => setConfirmDelete(true)}
         />
       </ScrollView>
+
+      <BottomSheet
+        visible={offerOpen && task.subtasks.length === 0}
+        onDismiss={() => setOfferOpen(false)}
+        title={copy.ai.offer.title}
+      >
+        <DogMark size={48} />
+        <AppText variant="body">{copy.ai.offer.body}</AppText>
+        <AppText variant="bodySmall" muted>
+          {copy.ai.offer.privacy}
+        </AppText>
+        <AppButton
+          label={copy.ai.offer.yes}
+          onPress={() => {
+            setOfferOpen(false);
+            router.push({ pathname: '/ai-wizard/[id]', params: { id: task.id } });
+          }}
+        />
+        <AppButton label={copy.ai.offer.no} variant="secondary" onPress={() => setOfferOpen(false)} />
+      </BottomSheet>
 
       <BottomSheet visible={menuOpen} onDismiss={() => setMenuOpen(false)} title={task.title}>
         <AppButton
@@ -519,6 +557,7 @@ const styles = StyleSheet.create({
   },
   notes: { gap: spacing.xs },
   progressCard: { gap: spacing.sm },
+  aiCard: { gap: spacing.sm, alignItems: 'flex-start' },
   srOnly: { height: 0, width: 0, opacity: 0 },
   group: { gap: spacing.sm },
   groupCard: { paddingVertical: 0, paddingHorizontal: 0 },

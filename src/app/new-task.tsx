@@ -24,7 +24,7 @@ export default function NewTaskModal() {
       onSubmit={async (values) => {
         if (!user) throw new Error('signed out');
         const id = await createTask(user.uid, values);
-        return () => router.replace({ pathname: '/task/[id]', params: { id } });
+        return () => router.replace({ pathname: '/task/[id]', params: { id, showAiOffer: '1' } });
       }}
     />
   );

@@ -139,6 +139,57 @@ const task = {
     notesLabel: 'Notes',
     emptyChecklist: 'No steps yet. Add the first one.',
     progressLabel: 'Checklist progress',
+    aiTitle: 'Need a starting point?',
+    aiBody: 'Five quick questions. About two minutes.',
+    aiCta: 'Break down with AI',
+  },
+} as const;
+
+const ai = {
+  offer: {
+    title: 'Do you want to cut this task into subtasks?',
+    body: 'Five quick questions. About two minutes. Your task stays as it is if you say no.',
+    privacy: "Only this task's title, notes, and your answers are sent to AI when you tap Yes.",
+    yes: 'Yes, break it down',
+    no: 'No, keep it as is',
+  },
+  wizard: {
+    step: 'Question {n} of 5',
+    loadingQuestions: 'Writing quick questions...',
+    loadingBreakdown: 'Building your checklist...',
+    loadingBreakdownSub: 'Sorting the steps by priority.',
+    customOption: 'Something else',
+    customPlaceholder: 'Type a short answer',
+    customHelper: 'Up to 120 characters',
+    customRequired: 'Type an answer or pick an option.',
+    next: 'Next',
+    back: 'Back',
+    build: 'Build my checklist',
+    building: 'Building...',
+    selectHint: 'Select one answer',
+    saving: 'Saving your checklist...',
+    questionsError: {
+      title: "Couldn't load the questions.",
+      body: 'Your task is unchanged. Check your connection and try again.',
+      back: 'Back to task',
+    },
+    breakdownError: {
+      title: "Couldn't build your checklist.",
+      body: 'Your task is unchanged. Try again in a moment.',
+      back: 'Back to task',
+    },
+    saveError: {
+      title: "Checklist ready, but it wasn't saved.",
+      body: 'Your task is unchanged. Try saving the checklist again.',
+      retry: 'Try again',
+      discard: 'Discard',
+    },
+    closeConfirm: {
+      title: 'Stop breaking down this task?',
+      body: "Your answers won't be saved.",
+      stop: 'Stop',
+      keepGoing: 'Keep going',
+    },
   },
 } as const;
 
@@ -339,6 +390,7 @@ export const copy = {
   tasks,
   task,
   subtask,
+  ai,
   projects,
   project,
   calendar,

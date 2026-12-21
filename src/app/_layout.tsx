@@ -71,6 +71,7 @@ function RootNavigator() {
             <Stack.Screen name="project-editor" options={{ presentation: 'modal' }} />
             <Stack.Screen name="tasks" />
             <Stack.Screen name="task/[id]" />
+            <Stack.Screen name="ai-wizard/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             <Stack.Screen name="project/[id]" />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
