@@ -1,3 +1,4 @@
+import { copy } from '@/lib/copy';
 import { AppError } from '@/lib/errors';
 
 import { pollGoogleBridge, startGoogleBridge } from '../googleBridge';
@@ -44,6 +45,11 @@ describe('startGoogleBridge', () => {
       jsonResponse(503, { success: false, error: { code: 'GOOGLE_AUTH_NOT_CONFIGURED' } }),
     );
     await expectCode(startGoogleBridge(fetchImpl), 'GOOGLE_UNAVAILABLE');
+    await expect(
+      startGoogleBridge(
+        fetchSequence(jsonResponse(503, { success: false, error: { code: 'GOOGLE_AUTH_NOT_CONFIGURED' } })),
+      ),
+    ).rejects.toMatchObject({ message: copy.auth.signIn.googleNotSetUp });
   });
 
   it('rejects non-Google urls and malformed state', async () => {

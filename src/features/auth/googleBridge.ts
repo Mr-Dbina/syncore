@@ -35,8 +35,13 @@ export async function startGoogleBridge(fetchImpl: typeof fetch = fetch): Promis
   } catch {
     throw new AppError('OFFLINE', copy.errors.offlineForm, true);
   }
-  if (!response.ok) throw unavailable();
   const json = (await readJson(response)) as StartEnvelope | null;
+  if (!response.ok) {
+    if (json?.error?.code === 'GOOGLE_AUTH_NOT_CONFIGURED') {
+      throw new AppError('GOOGLE_UNAVAILABLE', copy.auth.signIn.googleNotSetUp, false);
+    }
+    throw unavailable();
+  }
   const url = json?.data?.url;
   const state = json?.data?.state;
   if (

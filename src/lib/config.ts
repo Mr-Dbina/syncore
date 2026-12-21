@@ -14,8 +14,8 @@ export const config = {
   firebaseAuthDomain: required('EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN', process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN),
   firebaseProjectId: required('EXPO_PUBLIC_FIREBASE_PROJECT_ID', process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID),
   firebaseAppId: required('EXPO_PUBLIC_FIREBASE_APP_ID', process.env.EXPO_PUBLIC_FIREBASE_APP_ID),
-  // Optional: the Worker-hosted Google bridge uses Worker secrets, not an Expo proxy client ID.
+  // Optional: Google sign-in runs through the Worker bridge (ADR-1), which holds the OAuth client ID as a secret.
   googleExpoClientId: optional(process.env.EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID),
-  googleWebClientId: required('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID', process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID),
+  googleWebClientId: optional(process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID),
   workerUrl: required('EXPO_PUBLIC_WORKER_URL', process.env.EXPO_PUBLIC_WORKER_URL).replace(/\/+$/, ''),
 } as const;
