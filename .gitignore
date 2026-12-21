@@ -56,3 +56,6 @@ serviceAccount*.json
 # wrangler local state
 .wrangler/
 worker/.wrangler/
+
+# local Firebase CLI project alias
+.firebaserc
