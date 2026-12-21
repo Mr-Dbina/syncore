@@ -15,6 +15,8 @@ Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 ## Status
 
 - Phase 1 (Foundation): code and automated checks complete. Waiting on owner dog illustration and a phone smoke check in Expo Go.
+- Phase 2 (Firebase and Data): rules, indexes, services, and unit tests complete. Rules emulator tests need Java 17 (see Troubleshooting).
+- Phase 3 (Authentication): email/password and Google sign-in (Worker bridge) complete with unit and component tests. Waiting on live phone checks TEST-1/TEST-2.
 - `assets/icon.png`, `adaptive-icon.png`, `splash-icon.png`, `dog-mark.png`, `favicon.png` are **temporary geometric placeholders** until the owner saves the dog illustration to `assets/source/dog-icon.png`.
 
 ## Prerequisites
@@ -47,15 +49,17 @@ Copy-Item .dev.vars.example .dev.vars   # fill server secrets; never commit
 | `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Same |
 | `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | Same |
 | `EXPO_PUBLIC_FIREBASE_APP_ID` | Same |
-| `EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID` | Google Cloud OAuth web client (Expo Go sign-in) |
 | `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Google Cloud OAuth web client (ID token audience) |
-| `EXPO_PUBLIC_WORKER_URL` | Worker base URL, e.g. `http://127.0.0.1:8787` locally |
+| `EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID` | Optional. Unused while Google sign-in runs through the Worker bridge |
+| `EXPO_PUBLIC_WORKER_URL` | Worker base URL. On a physical phone use the PC LAN IP, e.g. `http://192.168.1.20:8787` |
 
 `src/lib/config.ts` fails fast with the name of the first missing variable.
 
 ### Worker variables and secrets (`worker/.dev.vars`)
 
 Secrets: `GROQ_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `TOKEN_ENCRYPTION_KEY`, `FIREBASE_PROJECT_ID`.
+
+Google sign-in bridge: `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URI`. Without them `POST /v1/auth/google/start` returns `503 GOOGLE_AUTH_NOT_CONFIGURED` and the app shows "Google sign-in isn't available right now".
 
 Plain vars in `worker/wrangler.toml`: `GROQ_MODEL` (`openai/gpt-oss-20b`), `AI_DAILY_LIMIT` (`20`), `CONNECT_HOURLY_LIMIT` (`10`), KV binding `SYNCORE_KV`.
 
@@ -82,6 +86,8 @@ npm run typecheck
 npm test
 npm run format:check
 npx expo-doctor
+npm run test:rules:emulator   # Firestore rules tests (needs Java 17)
+npm run seed                  # emulator-only seed; needs SEED_PASSWORD (8+ chars)
 
 # worker
 cd worker
@@ -115,7 +121,14 @@ Create project `syncore` on Spark, enable Email/Password and Google providers, a
 
 ### 3. Google Cloud OAuth (Phase 3 and 7)
 
-Configure OAuth consent screen in Testing mode, add owner account as test user, create Web OAuth clients with redirect URIs for Expo Go sign-in and Worker Calendar connect. Details arrive in Phases 3 and 7.
+Configure OAuth consent screen in Testing mode, add owner account as test user, create Web OAuth clients with redirect URIs for Expo Go sign-in and Worker Calendar connect. Details for Calendar arrive in Phase 7.
+
+Google sign-in (Phase 3) uses a Worker-hosted bridge instead of the retired Expo auth proxy (ADR-1, P3-6 fallback). The app calls `POST /v1/auth/google/start`, opens the returned Google URL in the system browser, and polls `GET /v1/auth/google/status` every 2 s for up to 5 minutes. Google redirects to `GET /oauth/google-auth/callback` on the Worker, which exchanges the code and hands the ID token to the app once.
+
+1. Add authorized redirect URI `http://<PC-LAN-IP>:8787/oauth/google-auth/callback` to the Web OAuth client.
+2. Put `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URI` in `worker/.dev.vars`.
+3. Set `EXPO_PUBLIC_WORKER_URL=http://<PC-LAN-IP>:8787` in `.env`, then restart Metro with `npx expo start -c`.
+4. Run the Worker with `cd worker` then `npm run dev`.
 
 ### 4. Groq (Phase 4)
 
@@ -137,6 +150,7 @@ Create KV namespaces, replace placeholder IDs in `wrangler.toml`, set secrets wi
 
 ## Troubleshooting
 
+- **Firestore rules tests fail to start:** the emulator needs Java 17+. Fallback: deploy rules and run the two-account manual check (Phase 8).
 - **App cannot reach Metro or Worker:** confirm phone and PC are on the same network, or use `npx expo start --tunnel`; confirm `EXPO_PUBLIC_WORKER_URL` points to an address the phone can reach (use the PC LAN IP instead of `127.0.0.1` when testing on a physical phone).
 - **Config error on app start:** read the error; it names the missing `EXPO_PUBLIC_*` variable.
 - **Worker `/health` fails:** run `npm test` and `npm run typecheck` in `worker/`; confirm `wrangler.toml` KV id is replaced for deployed runs.

@@ -7,3 +7,9 @@ GOOGLE_CLIENT_SECRET=
 GOOGLE_REDIRECT_URI=
 TOKEN_ENCRYPTION_KEY=
 FIREBASE_PROJECT_ID=
+
+# Google sign-in bridge (Phase 3, ADR-1 / P3-6 fallback). Web OAuth client from Google Cloud.
+# Redirect URI must match the client exactly, e.g. http://<PC-LAN-IP>:8787/oauth/google-auth/callback
+GOOGLE_AUTH_CLIENT_ID=
+GOOGLE_AUTH_CLIENT_SECRET=
+GOOGLE_AUTH_REDIRECT_URI=
