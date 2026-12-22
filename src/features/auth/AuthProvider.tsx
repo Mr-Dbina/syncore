@@ -12,14 +12,12 @@ import {
   type User,
 } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking } from 'react-native';
 
-import { copy } from '@/lib/copy';
 import { AppError, toAppError } from '@/lib/errors';
 import { auth } from '@/lib/firebase';
 import type { UserProfile } from '@/types/domain';
 
-import { pollGoogleBridge, startGoogleBridge } from './googleBridge';
+import { getGoogleIdToken, withDeadline } from './googleBridge';
 import { ensureUserProfile } from './profileService';
 import { normalizeEmail } from './validation';
 
@@ -44,6 +42,7 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const FIREBASE_TIMEOUT_MS = 20_000;
 const PROFILE_RETRY_DELAYS_MS = [300, 700];
 
 function wait(ms: number): Promise<void> {
@@ -78,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signedInUidRef = useRef<string | null>(null);
   const profileRunRef = useRef(0);
   const pendingNameRef = useRef<{ email: string; name: string } | null>(null);
-  const googleAttemptRef = useRef(0);
+  const googleAbortRef = useRef<AbortController | null>(null);
   const inFlightProfileRef = useRef<{ key: string; promise: Promise<UserProfile> } | null>(null);
 
   const ensureProfile = useCallback((firebaseUser: User, nameOverride?: string): Promise<UserProfile> => {
@@ -203,8 +202,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [retryProfile]);
 
+  const cancelGoogle = useCallback(() => {
+    googleAbortRef.current?.abort();
+  }, []);
+
   const signOut = useCallback(async (): Promise<void> => {
-    googleAttemptRef.current += 1;
+    cancelGoogle();
     try {
       await firebaseSignOut(auth);
     } catch (error) {
@@ -219,7 +222,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setProfile(null);
     setProfileError(null);
     setStatus('signedOut');
-  }, []);
+  }, [cancelGoogle]);
 
   const sendReset = useCallback(async (email: string): Promise<void> => {
     try {
@@ -232,51 +235,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signInGoogle = useCallback(async (): Promise<void> => {
-    const attempt = ++googleAttemptRef.current;
+    cancelGoogle();
+    const controller = new AbortController();
+    googleAbortRef.current = controller;
     try {
-      const { url, state } = await startGoogleBridge();
-      try {
-        await Linking.openURL(url);
-      } catch {
-        throw new AppError('GOOGLE_UNAVAILABLE', copy.auth.signIn.googleUnavailable, false);
-      }
-      const idToken = await pollGoogleBridge(state, {
-        isCancelled: () => googleAttemptRef.current !== attempt,
-      });
-      if (googleAttemptRef.current !== attempt) throw new AppError('GOOGLE_CANCELLED', '', false);
-      const credential = GoogleAuthProvider.credential(idToken);
-      await signInWithCredential(auth, credential);
+      const idToken = await getGoogleIdToken(controller.signal);
+      const signIn = signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+      signIn
+        .then(async ({ user: late }) => {
+          // Firebase cannot abort a sign-in, so one that lands after Cancel is undone.
+          if (controller.signal.aborted && auth.currentUser?.uid === late.uid) await firebaseSignOut(auth);
+        })
+        .catch(() => {
+          // The awaited call below reports sign-in failures.
+        });
+      await withDeadline(signIn, FIREBASE_TIMEOUT_MS, controller.signal);
     } catch (error) {
       const mapped = toAppError(error);
       if (mapped.code === 'GOOGLE_CANCELLED') return;
       throw mapped;
     }
-  }, []);
+  }, [cancelGoogle]);
 
-  const reauthenticate = useCallback(async (password?: string): Promise<boolean> => {
-    const current = auth.currentUser;
-    if (!current) throw new AppError('UNAUTHORIZED', 'Session expired. Sign in again.');
-    const attempt = ++googleAttemptRef.current;
-    try {
-      if (password !== undefined) {
-        await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email ?? '', password));
+  const reauthenticate = useCallback(
+    async (password?: string): Promise<boolean> => {
+      const current = auth.currentUser;
+      if (!current) throw new AppError('UNAUTHORIZED', 'Session expired. Sign in again.');
+      cancelGoogle();
+      const controller = new AbortController();
+      googleAbortRef.current = controller;
+      try {
+        if (password !== undefined) {
+          await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email ?? '', password));
+          return true;
+        }
+        const idToken = await getGoogleIdToken(controller.signal);
+        const credential = GoogleAuthProvider.credential(idToken);
+        await withDeadline(reauthenticateWithCredential(current, credential), FIREBASE_TIMEOUT_MS, controller.signal);
         return true;
+      } catch (error) {
+        const mapped = toAppError(error);
+        if (mapped.code === 'GOOGLE_CANCELLED') return false;
+        throw mapped;
       }
-      const { url, state } = await startGoogleBridge();
-      await Linking.openURL(url);
-      const idToken = await pollGoogleBridge(state, { isCancelled: () => googleAttemptRef.current !== attempt });
-      await reauthenticateWithCredential(current, GoogleAuthProvider.credential(idToken));
-      return true;
-    } catch (error) {
-      const mapped = toAppError(error);
-      if (mapped.code === 'GOOGLE_CANCELLED') return false;
-      throw mapped;
-    }
-  }, []);
-
-  const cancelGoogle = useCallback(() => {
-    googleAttemptRef.current += 1;
-  }, []);
+    },
+    [cancelGoogle],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({

@@ -15,7 +15,7 @@ type Pending = 'email' | 'google' | null;
 export default function SignInScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { signInEmail, signInGoogle } = useAuth();
+  const { signInEmail, signInGoogle, cancelGoogle } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -131,6 +131,7 @@ export default function SignInScreen() {
             void google();
           }}
         />
+        {pending === 'google' ? <LinkButton label={copy.action.cancel} align="center" onPress={cancelGoogle} /> : null}
         {googleError ? (
           <Text accessibilityLiveRegion="polite" style={[styles.googleError, { color: colors.danger }]}>
             {googleError}

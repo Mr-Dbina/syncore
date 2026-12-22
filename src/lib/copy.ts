@@ -516,6 +516,7 @@ const auth = {
     invalid: 'Email or password is incorrect.',
     googleCollision: 'An account already uses this email. Sign in with your password instead.',
     googleUnavailable: "Google sign-in isn't available right now. Try again later.",
+    googleTimeout: 'Google sign-in took too long. Please try again.',
     googleNotSetUp: "Google sign-in isn't set up yet. Use your email and password.",
     showPassword: 'Show password',
     hidePassword: 'Hide password',

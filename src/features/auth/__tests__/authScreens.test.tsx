@@ -19,6 +19,7 @@ const mockAuth = {
   signInEmail: jest.fn(),
   registerEmail: jest.fn(),
   signInGoogle: jest.fn(),
+  cancelGoogle: jest.fn(),
   sendReset: jest.fn(),
 };
 jest.mock('@/features/auth/AuthProvider', () => ({ useAuth: () => mockAuth }));
@@ -119,6 +120,29 @@ describe('SCR-1 sign in', () => {
     expect(await screen.findByRole('button', { name: copy.auth.signIn.google })).toBeEnabled();
     expect(screen.queryByText(copy.auth.signIn.googleCollision)).not.toBeOnTheScreen();
     expect(screen.queryByText(copy.auth.signIn.googleUnavailable)).not.toBeOnTheScreen();
+  });
+
+  it('offers Cancel only while Google is pending, and it resets the button', async () => {
+    const user = userEvent.setup();
+    const gate = deferred();
+    mockAuth.signInGoogle.mockReturnValueOnce(gate.promise);
+    mockAuth.cancelGoogle.mockImplementationOnce(gate.resolve);
+    await render(<SignInScreen />, { wrapper: Providers });
+    expect(screen.queryByRole('button', { name: copy.action.cancel })).not.toBeOnTheScreen();
+    await user.press(button(copy.auth.signIn.google));
+    await user.press(button(copy.action.cancel));
+    expect(mockAuth.cancelGoogle).toHaveBeenCalledTimes(1);
+    expect(await screen.findByRole('button', { name: copy.auth.signIn.google })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: copy.action.cancel })).not.toBeOnTheScreen();
+  });
+
+  it('stops the spinner and shows a retry message when Google times out', async () => {
+    const user = userEvent.setup();
+    mockAuth.signInGoogle.mockRejectedValueOnce(new AppError('CLIENT_TIMEOUT', copy.auth.signIn.googleTimeout, true));
+    await render(<SignInScreen />, { wrapper: Providers });
+    await user.press(button(copy.auth.signIn.google));
+    expect(await screen.findByText(copy.auth.signIn.googleTimeout)).toBeOnTheScreen();
+    expect(button(copy.auth.signIn.google)).toBeEnabled();
   });
 });
 

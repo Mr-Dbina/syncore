@@ -144,7 +144,7 @@ npx wrangler secret list
 
 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are optional; set them only to use a separate client for Calendar. `GOOGLE_AUTH_REDIRECT_URI`, `GOOGLE_REDIRECT_URI`, and `TOKEN_ENCRYPTION_KEY` are already set.
 
-How it works: the app calls the Worker, opens the returned Google URL in the system browser, and polls every 2 s for up to 5 minutes. Google redirects to the Worker callback, which finishes the exchange, and the success page opens `syncore://` to return to the installed app. Expo Go does not own that scheme, so switch back to it by hand. Calendar refresh tokens are stored in KV encrypted with AES-256-GCM.
+How it works: the app calls the Worker, opens the returned Google URL in the system browser, and polls until Google finishes: every 1.5 s for up to 2 minutes for sign-in, every 2 s for up to 5 minutes for Calendar. Returning to the app polls at once. Google redirects to the Worker callback, which finishes the exchange, and the success page opens `syncore://` to return to the installed app. Expo Go does not own that scheme, so switch back to it by hand. Calendar refresh tokens are stored in KV encrypted with AES-256-GCM.
 
 ### 4. Groq (Phase 4)
 
