@@ -166,6 +166,16 @@ const task = {
   },
 } as const;
 
+const picker = {
+  today: 'Today',
+  tomorrow: 'Tomorrow',
+  nextWeek: 'Next week',
+  confirm: 'Confirm',
+  hour: 'Hour',
+  minute: 'Minute',
+  period: 'AM/PM',
+} as const;
+
 const ai = {
   offer: {
     title: 'Do you want to cut this task into subtasks?',
@@ -460,6 +470,7 @@ export const copy = {
   schedule,
   tasks,
   task,
+  picker,
   subtask,
   ai,
   deleteAccount,

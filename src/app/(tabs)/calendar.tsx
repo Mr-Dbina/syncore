@@ -20,14 +20,9 @@ import { replaceTask, useFocusLoad, useToggleTask } from '@/features/tasks/hooks
 import { buildMonthGrid, shiftMonth, splitAgenda } from '@/features/tasks/taskLists';
 import { listMonth, MONTH_LIMIT } from '@/features/tasks/taskService';
 import { copy, fmt } from '@/lib/copy';
-import { formatDueDate, formatDueTime, monthRange, parseLocalDate, todayLocalDate } from '@/lib/dates';
+import { formatDueDate, formatDueTime, monthRange, parseLocalDate, todayLocalDate, WEEKDAYS } from '@/lib/dates';
 import { radius, spacing, textStyles, useTheme } from '@/theme';
 import type { Task } from '@/types/domain';
-
-// Monday-first short weekday labels in the device locale (2024-01-01 was a Monday).
-const WEEKDAYS = Array.from({ length: 7 }, (_, index) =>
-  new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(2024, 0, 1 + index)),
-);
 
 export default function CalendarScreen() {
   const { colors } = useTheme();

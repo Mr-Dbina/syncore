@@ -96,7 +96,7 @@ it('applies changes in order, so an edit during a rebuild wins', async () => {
   let load!: (tasks: ReminderTask[]) => void;
   const rebuild = restoreReminders(() => new Promise((resolve) => (load = resolve)));
   const edit = syncReminder(task({ dueTime: '18:00' }));
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise((resolve) => setImmediate(() => resolve(null)));
   load([task()]);
   await Promise.all([rebuild, edit]);
   const last = schedule.mock.lastCall?.[0].trigger as { date: Date };

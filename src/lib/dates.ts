@@ -3,6 +3,11 @@ import type { Task } from '@/types/domain';
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
+// Monday-first short weekday labels in the device locale (2024-01-01 was a Monday).
+export const WEEKDAYS = Array.from({ length: 7 }, (_, index) =>
+  new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(new Date(2024, 0, 1 + index)),
+);
+
 export function pad2(value: number): string {
   return String(value).padStart(2, '0');
 }

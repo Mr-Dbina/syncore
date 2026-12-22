@@ -1,19 +1,14 @@
-import DateTimePicker, {
-  DateTimePickerAndroid,
-  type DateTimePickerEvent,
-} from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 
-import { copy } from '@/lib/copy';
-import { formatDueDate, formatDueTime, formatLongDate, pad2, parseLocalDate, toLocalDateString } from '@/lib/dates';
+import { formatDueDate, formatDueTime } from '@/lib/dates';
 import { radius, spacing, useTheme } from '@/theme';
 
-import { BottomSheet } from './overlays';
-import { AppButton, AppText, IconButton } from './ui';
+import { DatePickerSheet, TimePickerSheet } from './PickerSheets';
+import { AppText, IconButton } from './ui';
 
-// CMP-20. Stores YYYY-MM-DD and HH:mm; the native picker formats for display.
+// CMP-20. Stores YYYY-MM-DD and HH:mm.
 export function DateField({
   mode,
   label,
@@ -23,7 +18,6 @@ export function DateField({
   disabled = false,
   helper,
   clearLabel,
-  showYear = false,
 }: {
   mode: 'date' | 'time';
   label: string;
@@ -33,46 +27,13 @@ export function DateField({
   disabled?: boolean;
   helper?: string;
   clearLabel: string;
-  showYear?: boolean;
 }) {
-  const { colors, scheme } = useTheme();
-  const [iosOpen, setIosOpen] = useState(false);
-  const [iosDraft, setIosDraft] = useState<Date>(new Date());
-
-  const current = (): Date => {
-    if (mode === 'date') return value ? parseLocalDate(value) : new Date();
-    const date = new Date();
-    if (value) {
-      const [hour, minute] = value.split(':').map(Number);
-      date.setHours(hour ?? 9, minute ?? 0, 0, 0);
-    } else {
-      date.setHours(9, 0, 0, 0);
-    }
-    return date;
-  };
-
-  const commit = (date: Date) =>
-    onChange(mode === 'date' ? toLocalDateString(date) : `${pad2(date.getHours())}:${pad2(date.getMinutes())}`);
-
-  const open = () => {
-    if (disabled) return;
-    if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({
-        mode,
-        value: current(),
-        is24Hour: true,
-        onChange: (event: DateTimePickerEvent, date?: Date) => {
-          if (event.type === 'set' && date) commit(date);
-        },
-      });
-    } else {
-      setIosDraft(current());
-      setIosOpen(true);
-    }
-  };
-
-  const formatDate = showYear ? formatLongDate : formatDueDate;
-  const display = value ? (mode === 'date' ? formatDate(value) : formatDueTime(value)) : emptyText;
+  const { colors } = useTheme();
+  const [open, setOpen] = useState(false);
+  // A new key per opening starts the sheet from the saved value, not the last cancelled one.
+  const [opening, setOpening] = useState(0);
+  const Sheet = mode === 'date' ? DatePickerSheet : TimePickerSheet;
+  const display = value ? (mode === 'date' ? formatDueDate(value) : formatDueTime(value)) : emptyText;
 
   return (
     <View style={styles.wrap}>
@@ -88,7 +49,11 @@ export function DateField({
           accessibilityHint={disabled ? helper : undefined}
           accessibilityState={{ disabled }}
           disabled={disabled}
-          onPress={open}
+          onPress={() => {
+            Keyboard.dismiss();
+            setOpening((count) => count + 1);
+            setOpen(true);
+          }}
           style={styles.press}
         >
           <Ionicons name={mode === 'date' ? 'calendar-outline' : 'time-outline'} size={20} color={colors.textMuted} />
@@ -110,24 +75,17 @@ export function DateField({
           {helper}
         </AppText>
       ) : null}
-      {Platform.OS !== 'android' ? (
-        <BottomSheet visible={iosOpen} onDismiss={() => setIosOpen(false)} title={label}>
-          <DateTimePicker
-            mode={mode}
-            value={iosDraft}
-            display={mode === 'date' ? 'inline' : 'spinner'}
-            themeVariant={scheme}
-            onChange={(_event, date) => date && setIosDraft(date)}
-          />
-          <AppButton
-            label={copy.action.done}
-            onPress={() => {
-              commit(iosDraft);
-              setIosOpen(false);
-            }}
-          />
-        </BottomSheet>
-      ) : null}
+      <Sheet
+        key={opening}
+        visible={open}
+        title={label}
+        value={value}
+        onCancel={() => setOpen(false)}
+        onConfirm={(next) => {
+          onChange(next);
+          setOpen(false);
+        }}
+      />
     </View>
   );
 }

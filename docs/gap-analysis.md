@@ -108,3 +108,4 @@ Status as of commit `5833d17` plus this session's work. "Done" means code plus a
 |---|---|---|
 | G-41 | Dog projects (section 7) and Google Calendar sync are no longer wanted. | Both removed. G-34 to G-38 and the blueprint's Calendar sections are historical. Repeating tasks (G-33) and the dog artwork stay. Old `dog`, `calendar`, and `calendarConnected` fields in Firestore are ignored, not deleted. |
 | G-42 | What replaces Calendar reminders. | Local notifications on the phone for open tasks with a due date and time, using the task id as the notification id. No push token and no server. |
+| G-43 | Android's native date and time dialogs ignore the app theme. | Replaces G-14: in-app sheets (`src/components/PickerSheets.tsx`) with quick chips, a month grid, and hour, minute, and AM/PM columns. |

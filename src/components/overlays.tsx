@@ -23,12 +23,15 @@ export function BottomSheet({
   title,
   children,
   dismissible = true,
+  footer,
 }: {
   visible: boolean;
   onDismiss: () => void;
   title?: string;
   children: ReactNode;
   dismissible?: boolean;
+  // Stays in view below the scrolling body.
+  footer?: ReactNode;
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -61,6 +64,7 @@ export function BottomSheet({
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetBody}>
             {children}
           </ScrollView>
+          {footer}
         </View>
       </KeyboardAvoidingView>
     </Modal>
