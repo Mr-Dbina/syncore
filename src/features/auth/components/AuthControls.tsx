@@ -12,9 +12,10 @@ interface AuthFieldProps {
   error?: string | null;
   helper?: string;
   disabled?: boolean;
+  labelAsPlaceholder?: boolean;
   inputProps?: Omit<
     TextInputProps,
-    'value' | 'onChangeText' | 'editable' | 'style' | 'accessibilityLabel' | 'placeholderTextColor'
+    'value' | 'onChangeText' | 'editable' | 'style' | 'accessibilityLabel' | 'placeholder' | 'placeholderTextColor'
   > & { secureTextEntry?: boolean };
   passwordToggle?: {
     visible: boolean;
@@ -30,6 +31,7 @@ export function AuthField({
   error,
   helper,
   disabled = false,
+  labelAsPlaceholder = false,
   inputProps,
   passwordToggle,
 }: AuthFieldProps) {
@@ -42,13 +44,13 @@ export function AuthField({
 
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
+      {labelAsPlaceholder ? null : <Text style={[styles.label, { color: colors.text }]}>{label}</Text>}
       <View
         style={[
           styles.inputWrap,
           {
             backgroundColor: colors.surface,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error ? colors.danger : colors.borderStrong,
             opacity: disabled ? 0.6 : 1,
           },
         ]}
@@ -60,6 +62,7 @@ export function AuthField({
           onChangeText={onChangeText}
           onBlur={onBlur}
           editable={!disabled}
+          placeholder={labelAsPlaceholder ? label : undefined}
           placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text }, passwordToggle ? styles.inputWithToggle : null]}
         />
@@ -112,11 +115,11 @@ export function PrimaryButton({ label, onPress, pending = false, disabled = fals
       onPress={onPress}
       style={({ pressed }) => [
         styles.primary,
-        { backgroundColor: pressed ? colors.accentHover : colors.accent, opacity: disabled ? 0.6 : 1 },
+        { backgroundColor: pressed ? colors.brandPressed : colors.brand, opacity: disabled ? 0.6 : 1 },
       ]}
     >
-      {pending ? <ActivityIndicator size="small" color={colors.onAccent} /> : null}
-      <Text style={[styles.primaryText, { color: colors.onAccent }]}>{shownLabel}</Text>
+      {pending ? <ActivityIndicator size="small" color={colors.onBrand} /> : null}
+      <Text style={[styles.primaryText, { color: colors.onBrand }]}>{shownLabel}</Text>
     </Pressable>
   );
 }
@@ -141,7 +144,7 @@ export function GoogleButton({ onPress, pending = false, disabled = false }: Goo
       style={({ pressed }) => [
         styles.google,
         {
-          backgroundColor: colors.surface,
+          backgroundColor: colors.authBg,
           borderColor: colors.borderStrong,
           opacity: disabled ? 0.6 : pressed ? 0.85 : 1,
         },
@@ -159,36 +162,32 @@ export function GoogleButton({ onPress, pending = false, disabled = false }: Goo
 
 interface LinkButtonProps {
   label: string;
+  prompt?: string;
   onPress: () => void;
   disabled?: boolean;
   align?: 'left' | 'center' | 'right';
 }
 
-export function LinkButton({ label, onPress, disabled = false, align = 'left' }: LinkButtonProps) {
+export function LinkButton({ label, prompt, onPress, disabled = false, align = 'left' }: LinkButtonProps) {
   const { colors } = useTheme();
   const alignSelf = align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start';
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={prompt ? `${prompt} ${label}` : label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={[styles.link, { alignSelf, opacity: disabled ? 0.6 : 1 }]}
     >
-      <Text style={[styles.linkText, { color: colors.accentHover }]}>{label}</Text>
+      {prompt ? (
+        <Text style={[styles.promptText, { color: colors.text }]}>
+          {prompt} <Text style={[styles.promptLink, { color: colors.brand }]}>{label}</Text>
+        </Text>
+      ) : (
+        <Text style={[styles.linkText, { color: colors.brand }]}>{label}</Text>
+      )}
     </Pressable>
-  );
-}
-
-export function Divider({ label }: { label: string }) {
-  const { colors } = useTheme();
-  return (
-    <View style={styles.dividerRow} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-      <Text style={[styles.dividerText, { color: colors.textMuted }]}>{label}</Text>
-      <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-    </View>
   );
 }
 
@@ -204,13 +203,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
-    borderRadius: radius.md,
-    minHeight: 48,
+    borderRadius: radius.lg,
+    minHeight: 52,
   },
   input: {
     flex: 1,
-    minHeight: 46,
-    paddingHorizontal: spacing.md,
+    minHeight: 50,
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     fontFamily: fonts.regular,
     fontSize: typography.body.size,
@@ -236,8 +235,8 @@ const styles = StyleSheet.create({
     lineHeight: typography.caption.lineHeight,
   },
   primary: {
-    minHeight: 48,
-    borderRadius: radius.pill,
+    minHeight: 52,
+    borderRadius: radius.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -245,13 +244,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
   },
   primaryText: {
-    fontFamily: fonts.semibold,
-    fontSize: typography.body.size,
-    fontWeight: '600',
+    fontFamily: fonts.bold,
+    fontSize: 16,
+    fontWeight: '700',
   },
   google: {
-    minHeight: 48,
-    borderRadius: radius.pill,
+    minHeight: 52,
+    borderRadius: radius.lg,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -260,9 +259,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
   },
   googleText: {
-    fontFamily: fonts.semibold,
-    fontSize: typography.body.size,
-    fontWeight: '600',
+    fontFamily: fonts.bold,
+    fontSize: 16,
+    fontWeight: '700',
   },
   link: {
     minHeight: 44,
@@ -274,14 +273,14 @@ const styles = StyleSheet.create({
     lineHeight: typography.label.lineHeight,
     fontWeight: '600',
   },
-  dividerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth },
-  dividerText: {
+  promptText: {
     fontFamily: fonts.regular,
-    fontSize: typography.caption.size,
+    fontSize: typography.body.size,
+    lineHeight: typography.body.lineHeight,
+  },
+  promptLink: {
+    fontFamily: fonts.bold,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
 });

@@ -16,7 +16,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
-      backgroundColor: '#FFF9F0',
+      backgroundColor: '#6E533F',
     },
   },
   plugins: [
@@ -26,7 +26,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       {
         backgroundColor: '#FFF9F0',
         image: './assets/splash-icon.png',
-        imageWidth: 120,
+        imageWidth: 200,
       },
     ],
   ],

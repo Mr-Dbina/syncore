@@ -14,10 +14,10 @@ Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 
 ## Status
 
-- Phases 1 to 8: code and automated checks complete (app 175 tests, Worker 100 tests, Firestore rules 6 tests). Worker deployed.
-- Waiting on the owner: Google OAuth client and its two Worker secrets, the dog illustration, and the phone test script in `docs/test-log.md`.
+- Phases 1 to 8: code and automated checks complete (app 176 tests, Worker 100 tests, Firestore rules 6 tests). Worker deployed.
+- Waiting on the owner: Google OAuth client and its two Worker secrets, and the phone test script in `docs/test-log.md`.
 - Until the OAuth client exists, Google sign-in shows "Google sign-in isn't set up yet" and Calendar connect shows "Google Calendar isn't set up yet". Everything else works.
-- `assets/icon.png`, `adaptive-icon.png`, `splash-icon.png`, `dog-mark.png`, `favicon.png` are **temporary geometric placeholders** until the owner saves the dog illustration to `assets/source/dog-icon.png`.
+- App icons and the login hero are derived from the owner's artwork in `assets/source/`.
 - Release checklist: [`docs/release-checklist.md`](docs/release-checklist.md).
 
 ## Prerequisites
@@ -112,9 +112,10 @@ worker/               Cloudflare Worker (Hono), currently GET /health only
 
 ### 1. Dog illustration
 
-Save the approved dog-head illustration to `assets/source/dog-icon.png`. Then regenerate `icon.png` (1024), `adaptive-icon.png` (1024, dog inside center 66% safe zone), `splash-icon.png`, `dog-mark.png` (512 tight crop), and `favicon.png` (48). Record dimensions and source hash here.
+Done. If the artwork changes, regenerate the derived files at the same sizes.
 
-Current placeholder source hash: pending real illustration.
+- `assets/source/dog-icon.png` (2048 x 2048, SHA-256 `45c890b2989a6ed378ae8945388656711f8419b1313e58bd9cbfd44a719839e8`): `icon.png` (1024), `adaptive-icon.png` (1024, artwork inside the center safe zone), `splash-icon.png` (1024, transparent), `dog-mark.png` (512, transparent), `favicon.png` (48).
+- `assets/source/dog-illustration.png` (780 x 1688 login design, SHA-256 `f1839b049f7b6910eaebc43ef3d6638d8436668e5d3f815c99e04de1131febfb`): `login-hero.png` (632, transparent crop of the dog and card).
 
 ### 2. Firebase (Phase 2+)
 

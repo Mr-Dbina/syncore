@@ -43,10 +43,22 @@ beforeEach(() => {
 });
 
 describe('SCR-1 sign in', () => {
+  it('shows the approved copy and links to register and password reset', async () => {
+    const user = userEvent.setup();
+    await render(<SignInScreen />, { wrapper: Providers });
+    expect(screen.getByRole('header', { name: 'I saved your spot!' })).toBeOnTheScreen();
+    expect(screen.getByText('Log in and let’s fetch today’s tasks together.')).toBeOnTheScreen();
+    expect(button('Log in')).toBeOnTheScreen();
+    await user.press(button('New here? Create an account'));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/register');
+    await user.press(button(copy.auth.signIn.forgot));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/forgot-password');
+  });
+
   it('shows validation errors and does not call sign in', async () => {
     const user = userEvent.setup();
     await render(<SignInScreen />, { wrapper: Providers });
-    await user.press(button(copy.auth.signIn.title));
+    await user.press(button(copy.auth.signIn.submit));
     expect(screen.getByText(copy.validation.email)).toBeOnTheScreen();
     expect(screen.getByText(copy.validation.password)).toBeOnTheScreen();
     expect(mockAuth.signInEmail).not.toHaveBeenCalled();
@@ -55,8 +67,10 @@ describe('SCR-1 sign in', () => {
   it('toggles password visibility', async () => {
     const user = userEvent.setup();
     await render(<SignInScreen />, { wrapper: Providers });
+    expect(field(copy.auth.register.password)).toHaveProp('secureTextEntry', true);
     await user.press(button(copy.auth.signIn.showPassword));
     expect(button(copy.auth.signIn.hidePassword)).toBeOnTheScreen();
+    expect(field(copy.auth.register.password)).toHaveProp('secureTextEntry', false);
     await user.press(button(copy.auth.signIn.hidePassword));
     expect(button(copy.auth.signIn.showPassword)).toBeOnTheScreen();
   });
@@ -68,13 +82,13 @@ describe('SCR-1 sign in', () => {
     await render(<SignInScreen />, { wrapper: Providers });
     await user.type(field(copy.auth.register.email), 'alice@example.com');
     await user.type(field(copy.auth.register.password), 'password1');
-    await user.press(button(copy.auth.signIn.title));
+    await user.press(button(copy.auth.signIn.submit));
     const pendingButtons = screen.getAllByRole('button', { name: copy.auth.signIn.pending });
     expect(pendingButtons[0]).toBeBusy();
     pendingButtons.forEach((element) => expect(element).toBeDisabled());
     expect(mockAuth.signInEmail).toHaveBeenCalledWith('alice@example.com', 'password1');
     gate.resolve();
-    expect(await screen.findByRole('button', { name: copy.auth.signIn.title })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: copy.auth.signIn.submit })).toBeEnabled();
   });
 
   it('shows the invalid credentials banner', async () => {
@@ -83,7 +97,7 @@ describe('SCR-1 sign in', () => {
     await render(<SignInScreen />, { wrapper: Providers });
     await user.type(field(copy.auth.register.email), 'alice@example.com');
     await user.type(field(copy.auth.register.password), 'password1');
-    await user.press(button(copy.auth.signIn.title));
+    await user.press(button(copy.auth.signIn.submit));
     expect(await screen.findByText(copy.auth.signIn.invalid)).toBeOnTheScreen();
   });
 

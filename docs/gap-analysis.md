@@ -82,4 +82,5 @@ Status as of commit `eb6f255` plus this session's work. "Done" means code plus a
 | G-29 | `npm audit --omit=dev`: 12 high in `@expo/cli`, `@expo/config-plugins`, `plist`, `minimatch`. | Accepted: build tooling on the PC, not in the app bundle. The only offered fix downgrades to Expo 52, which breaks SDK 58. Re-check on the next Expo patch. Worker: 0 findings. |
 | G-30 | Phase 9 staging Worker and rollback rehearsal on staging. | Follows G-2: one Worker. Rollback commands are documented in README and the release checklist; rehearsal is optional for the owner. |
 | G-31 | Wizard custom-answer field label. | Labeled "Type a short answer" (not "Something else") so screen readers do not announce the radio label twice. |
+| G-32 | Owner login design (`assets/source/dog-illustration.png`) replaces the SCR-1 layout and copy in the blueprint, and the full-bleed icon artwork replaces the cream adaptive icon background. | The owner design wins. Auth screens use the `authBg` and `brand` tokens; other screens keep the Dog Coat accent. |
 

@@ -31,6 +31,10 @@ export interface ThemeColors {
   focusRing: string;
   shadow: string | null;
   skeletonHighlight: string;
+  authBg: string;
+  brand: string;
+  brandPressed: string;
+  onBrand: string;
 }
 
 export const lightColors: ThemeColors = {
@@ -61,6 +65,10 @@ export const lightColors: ThemeColors = {
   focusRing: '#A85A24',
   shadow: '#2A1E17',
   skeletonHighlight: '#FFF9F0',
+  authBg: '#F7F0E5',
+  brand: '#6E533F',
+  brandPressed: '#553D2D',
+  onBrand: '#FFFFFF',
 };
 
 export const darkColors: ThemeColors = {
@@ -91,6 +99,10 @@ export const darkColors: ThemeColors = {
   focusRing: '#F0B66E',
   shadow: null,
   skeletonHighlight: '#45352B',
+  authBg: '#1C1511',
+  brand: '#F0B66E',
+  brandPressed: '#F7C88E',
+  onBrand: '#2A1A0E',
 };
 
 export interface ProjectTint {

@@ -1,14 +1,14 @@
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/features/auth/AuthProvider';
-import { AuthField, Divider, GoogleButton, LinkButton, PrimaryButton } from '@/features/auth/components/AuthControls';
-import { AuthScaffold, ErrorBanner, FormCard } from '@/features/auth/components/AuthScaffold';
+import { AuthField, GoogleButton, LinkButton, PrimaryButton } from '@/features/auth/components/AuthControls';
+import { AuthScaffold, ErrorBanner } from '@/features/auth/components/AuthScaffold';
 import { validateEmail, validatePassword } from '@/features/auth/validation';
 import { copy } from '@/lib/copy';
 import { toAppError } from '@/lib/errors';
-import { fonts, typography, useTheme } from '@/theme';
+import { fonts, spacing, typography, useTheme } from '@/theme';
 
 type Pending = 'email' | 'google' | null;
 
@@ -67,9 +67,10 @@ export default function SignInScreen() {
   return (
     <AuthScaffold showHero>
       {banner ? <ErrorBanner message={banner} /> : null}
-      <FormCard>
+      <View style={styles.form}>
         <AuthField
           label={copy.auth.register.email}
+          labelAsPlaceholder
           value={email}
           onChangeText={(value) => {
             setEmail(value);
@@ -89,6 +90,7 @@ export default function SignInScreen() {
         />
         <AuthField
           label={copy.auth.register.password}
+          labelAsPlaceholder
           value={password}
           onChangeText={(value) => {
             setPassword(value);
@@ -98,6 +100,7 @@ export default function SignInScreen() {
           error={errors.password}
           disabled={busy}
           inputProps={{
+            secureTextEntry: !showPassword,
             autoCapitalize: 'none',
             autoCorrect: false,
             autoComplete: 'current-password',
@@ -113,7 +116,7 @@ export default function SignInScreen() {
           }}
         />
         <PrimaryButton
-          label={copy.auth.signIn.title}
+          label={copy.auth.signIn.submit}
           pendingLabel={copy.auth.signIn.pending}
           pending={pending === 'email'}
           disabled={busy}
@@ -121,13 +124,6 @@ export default function SignInScreen() {
             void submit();
           }}
         />
-        <LinkButton
-          label={copy.auth.signIn.forgot}
-          align="right"
-          disabled={busy}
-          onPress={() => router.push('/forgot-password' as Href)}
-        />
-        <Divider label={copy.auth.signIn.or} />
         <GoogleButton
           pending={pending === 'google'}
           disabled={busy}
@@ -140,18 +136,28 @@ export default function SignInScreen() {
             {googleError}
           </Text>
         ) : null}
-      </FormCard>
-      <LinkButton
-        label={copy.auth.signIn.noAccount}
-        align="center"
-        disabled={busy}
-        onPress={() => router.push('/register' as Href)}
-      />
+      </View>
+      <View>
+        <LinkButton
+          prompt={copy.auth.signIn.noAccount}
+          label={copy.auth.signIn.createAccount}
+          align="center"
+          disabled={busy}
+          onPress={() => router.push('/register' as Href)}
+        />
+        <LinkButton
+          label={copy.auth.signIn.forgot}
+          align="center"
+          disabled={busy}
+          onPress={() => router.push('/forgot-password' as Href)}
+        />
+      </View>
     </AuthScaffold>
   );
 }
 
 const styles = StyleSheet.create({
+  form: { gap: spacing.md },
   googleError: {
     fontFamily: fonts.regular,
     fontSize: typography.caption.size,

@@ -1,6 +1,5 @@
 const app = {
   name: 'Syncore',
-  tagline: 'Small steps, sorted.',
   dogLabel: 'Syncore dog',
 } as const;
 
@@ -435,17 +434,18 @@ export function fmt(template: string, values: Record<string, string | number>): 
 
 const auth = {
   signIn: {
-    title: 'Sign in',
-    subtitle: 'Pick up where you left off.',
+    title: 'I saved your spot!',
+    subtitle: 'Log in and let’s fetch today’s tasks together.',
+    submit: 'Log in',
     google: 'Continue with Google',
     forgot: 'Forgot password?',
-    noAccount: 'New to Syncore? Create account',
+    noAccount: 'New here?',
+    createAccount: 'Create an account',
     pending: 'Signing in...',
     invalid: 'Email or password is incorrect.',
     googleCollision: 'An account already uses this email. Sign in with your password instead.',
     googleUnavailable: "Google sign-in isn't available right now. Try again later.",
     googleNotSetUp: "Google sign-in isn't set up yet. Use your email and password.",
-    or: 'or',
     showPassword: 'Show password',
     hidePassword: 'Hide password',
   },
