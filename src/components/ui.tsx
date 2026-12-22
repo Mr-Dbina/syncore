@@ -481,7 +481,7 @@ export function EmptyState({
 }) {
   return (
     <View style={styles.centerBlock}>
-      <DogMark size={96} label="Syncore dog" />
+      <DogMark size={96} label={copy.app.dogLabel} />
       <AppText variant="h2" style={styles.centerText}>
         {title}
       </AppText>

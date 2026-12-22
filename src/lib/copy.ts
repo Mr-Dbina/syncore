@@ -1,6 +1,7 @@
 const app = {
   name: 'Syncore',
   tagline: 'Small steps, sorted.',
+  dogLabel: 'Syncore dog',
 } as const;
 
 const action = {

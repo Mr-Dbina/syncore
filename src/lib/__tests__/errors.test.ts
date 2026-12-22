@@ -42,4 +42,27 @@ describe('toAppError', () => {
     expect(toAppError(new AppError('OFFLINE', 'custom')).message).toBe('custom');
     expect(toAppError(null).code).toBe('INTERNAL_ERROR');
   });
+
+  // TEST-18: every error code the Worker emits on /v1 routes maps to its own user copy (FAIL-24).
+  it.each([
+    'VALIDATION_ERROR',
+    'UNAUTHORIZED',
+    'PAYLOAD_TOO_LARGE',
+    'NOT_FOUND',
+    'INTERNAL_ERROR',
+    'AI_DAILY_LIMIT_REACHED',
+    'AI_BUSY',
+    'AI_UNAVAILABLE',
+    'RATE_LIMITED',
+    'CALENDAR_NOT_CONNECTED',
+    'CALENDAR_RECONNECT_REQUIRED',
+    'CALENDAR_UPSTREAM_ERROR',
+    'CALENDAR_NOT_CONFIGURED',
+  ])('maps Worker code %s to plain copy', (code) => {
+    const mapped = toAppError({ code, message: 'raw worker text' });
+    expect(mapped.code).toBe(code);
+    expect(mapped.message).not.toBe('raw worker text');
+    expect(mapped.message).not.toMatch(/[A-Z]{2,}_[A-Z]/);
+    expect(mapped.message.toLowerCase()).not.toContain('remind');
+  });
 });
