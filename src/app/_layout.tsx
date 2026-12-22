@@ -58,13 +58,15 @@ function RootNavigator() {
           }}
         />
       ) : (
+        // redirectTo swaps screens in the render where auth changes. Without it the stack falls back to "index",
+        // whose own redirect is lost during that change and leaves a blank screen.
         <Stack
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: colors.bg },
           }}
         >
-          <Stack.Protected guard={status === 'signedIn'}>
+          <Stack.Protected guard={status === 'signedIn'} redirectTo="(auth)">
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="new-task" options={{ presentation: 'modal' }} />
             <Stack.Screen name="edit-task/[id]" options={{ presentation: 'modal' }} />
@@ -75,9 +77,10 @@ function RootNavigator() {
             <Stack.Screen name="project/[id]" />
             <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
           </Stack.Protected>
-          <Stack.Protected guard={status === 'signedOut'}>
+          <Stack.Protected guard={status === 'signedOut'} redirectTo="(tabs)">
             <Stack.Screen name="(auth)" />
           </Stack.Protected>
+          <Stack.Screen name="index" />
         </Stack>
       )}
     </>
