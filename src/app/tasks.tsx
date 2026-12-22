@@ -41,7 +41,7 @@ export default function AllTasksScreen() {
     (next: Task) => setData((current) => (current ? { ...current, tasks: replaceTask(current.tasks, next) } : current)),
     [setData],
   );
-  const toggle = useToggleTask(applyTask);
+  const toggle = useToggleTask(applyTask, loaded.refresh);
   const tasks = loaded.data?.tasks ?? [];
   const count = tasks.length === 1 ? copy.tasks.countOne : fmt(copy.tasks.count, { count: tasks.length });
 

@@ -1,19 +1,22 @@
 import { usePreventRemove, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { DateField } from '@/components/DateField';
 import { ConfirmDialog, useToast } from '@/components/overlays';
 import { AppButton, AppText, IconButton, InlineBanner, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { validateDog } from '@/features/projects/dog';
 import {
   createProject,
   deleteProjectCascade,
-  renameProject,
+  updateProject,
   validateProjectName,
 } from '@/features/projects/projectService';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { copy, copyText } from '@/lib/copy';
+import { todayLocalDate } from '@/lib/dates';
 import { toAppError } from '@/lib/errors';
 import { radius, spacing, useTheme } from '@/theme';
 
@@ -27,6 +30,11 @@ export default function ProjectEditorModal() {
   const existing = id ? byId.get(id) : undefined;
   const initialName = existing?.name ?? '';
   const [name, setName] = useState(initialName);
+  const [isDog, setIsDog] = useState(Boolean(existing?.dog));
+  const [breed, setBreed] = useState(existing?.dog?.breed ?? '');
+  const [birthday, setBirthday] = useState(existing?.dog?.birthday ?? null);
+  const [notes, setNotes] = useState(existing?.dog?.notes ?? '');
+  const [confirmRemoveDog, setConfirmRemoveDog] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -37,7 +45,13 @@ export default function ProjectEditorModal() {
   const [leaving, setLeaving] = useState(false);
   const afterLeave = useRef<(() => void) | null>(null);
 
-  const dirty = name !== initialName;
+  const dirty =
+    name !== initialName ||
+    isDog !== Boolean(existing?.dog) ||
+    (isDog &&
+      (breed !== (existing?.dog?.breed ?? '') ||
+        birthday !== (existing?.dog?.birthday ?? null) ||
+        notes !== (existing?.dog?.notes ?? '')));
   const disablePrevention = usePreventRemove(dirty && !leaving, ({ repeat }) => setDiscardRepeat(() => repeat));
 
   useEffect(() => {
@@ -54,18 +68,28 @@ export default function ProjectEditorModal() {
     setLeaving(true);
   };
 
-  const save = async () => {
+  const save = async (removeDogConfirmed = false) => {
     if (!user || saving) return;
     const issue = validateProjectName(name);
     if (issue) {
       setError(copyText(issue));
       return;
     }
+    const dog = isDog ? { breed, birthday, notes } : null;
+    const dogIssue = dog ? validateDog(dog, todayLocalDate()) : null;
+    if (dogIssue) {
+      setSaveError(copyText(dogIssue));
+      return;
+    }
+    if (existing?.dog && !dog && !removeDogConfirmed) {
+      setConfirmRemoveDog(true);
+      return;
+    }
     setSaving(true);
     setSaveError(null);
     try {
-      if (existing) await renameProject(user.uid, existing.id, name);
-      else await createProject(user.uid, name);
+      if (existing) await updateProject(user.uid, existing.id, name, dog);
+      else await createProject(user.uid, name, dog);
       await reload().catch(() => []);
       leave(() => router.back());
     } catch (caught) {
@@ -117,6 +141,57 @@ export default function ProjectEditorModal() {
             disabled={saving}
             inputProps={{ autoFocus: true, returnKeyType: 'done', onSubmitEditing: () => void save() }}
           />
+          <View style={styles.switchRow}>
+            <View style={styles.flex}>
+              <AppText variant="label">{copy.dog.toggle}</AppText>
+              <AppText variant="bodySmall" muted>
+                {copy.dog.toggleHelp}
+              </AppText>
+            </View>
+            <Switch
+              accessibilityLabel={copy.dog.toggle}
+              accessibilityHint={copy.dog.toggleHelp}
+              value={isDog}
+              disabled={saving}
+              onValueChange={setIsDog}
+              trackColor={{ true: colors.accent, false: colors.borderStrong }}
+              thumbColor={colors.surface}
+            />
+          </View>
+          {isDog ? (
+            <>
+              <TextField
+                label={copy.dog.breed}
+                value={breed}
+                onChangeText={setBreed}
+                maxLength={60}
+                disabled={saving}
+              />
+              <View style={styles.dateRow}>
+                <DateField
+                  mode="date"
+                  showYear
+                  label={copy.dog.birthday}
+                  value={birthday}
+                  emptyText={copy.dog.noBirthday}
+                  onChange={setBirthday}
+                  clearLabel={copy.dog.clearBirthday}
+                  disabled={saving}
+                />
+              </View>
+              <TextField
+                label={copy.dog.notes}
+                value={notes}
+                onChangeText={setNotes}
+                helper={copy.dog.notesHint}
+                maxLength={500}
+                counterFrom={450}
+                multiline
+                disabled={saving}
+                inputProps={{ placeholder: copy.dog.notesPlaceholder }}
+              />
+            </>
+          ) : null}
           {saveError ? <InlineBanner tone="danger" text={saveError} /> : null}
           <AppButton
             label={existing ? copy.project.editorSave : copy.project.editorCreate}
@@ -149,9 +224,21 @@ export default function ProjectEditorModal() {
         }}
       />
       <ConfirmDialog
+        visible={confirmRemoveDog}
+        title={copy.dog.removeTitle}
+        body={copy.dog.removeBody}
+        confirmLabel={copy.dog.removeConfirm}
+        destructive
+        onCancel={() => setConfirmRemoveDog(false)}
+        onConfirm={() => {
+          setConfirmRemoveDog(false);
+          void save(true);
+        }}
+      />
+      <ConfirmDialog
         visible={confirmDelete}
         title={copy.project.deleteTitle}
-        body={copy.project.deleteBody}
+        body={existing?.dog ? copy.dog.deleteBody : copy.project.deleteBody}
         confirmLabel={copy.project.deleteConfirm}
         destructive
         pending={deleting}
@@ -173,4 +260,6 @@ const styles = StyleSheet.create({
   grabber: { width: 36, height: 4, borderRadius: radius.pill, alignSelf: 'center' },
   headerRow: { flexDirection: 'row', alignItems: 'center', minHeight: 56 },
   content: { padding: spacing.lg, gap: spacing.xl },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  dateRow: { flexDirection: 'row' },
 });

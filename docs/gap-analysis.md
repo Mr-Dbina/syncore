@@ -84,3 +84,11 @@ Status as of commit `eb6f255` plus this session's work. "Done" means code plus a
 | G-31 | Wizard custom-answer field label. | Labeled "Type a short answer" (not "Something else") so screen readers do not announce the radio label twice. |
 | G-32 | Owner login design (`assets/source/dog-illustration.png`) replaces the SCR-1 layout and copy in the blueprint, and the full-bleed icon artwork replaces the cream adaptive icon background. | The owner design wins. Auth screens use the `authBg` and `brand` tokens; other screens keep the Dog Coat accent. |
 
+## 7. Dog pages (after v0.1)
+
+| # | Gap or question | Decision |
+|---|---|---|
+| G-33 | Blueprint 1.4 leaves recurring tasks out of v1. | The owner approved repeating care: weekly, monthly, every 3 or 6 months, yearly. Finishing a task creates the next one, counted from the day it was finished. No daily option, so lists stay under the 100-task limit. |
+| G-34 | Where dog data lives. | An optional `dog` map on the project document (breed, birthday, notes, up to 200 log entries). Owner-only rules and account deletion already cover it. |
+| G-35 | History needs finished tasks, newest first. | New composite index IDX-3 on `tasks`: `projectId`, `status`, `completedAt` descending. Deploy it before release; until then the dog page shows a history error and still lists upcoming care. |
+| G-36 | AI privacy line said only title, notes, and answers are sent. | For a dog's task, the dog's name, breed, age, and notes are sent inside `notes`, cut at 1,000 characters. The copy says so. Medical advice stays a non-goal. |

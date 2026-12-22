@@ -1,5 +1,5 @@
-import { isValidDateString, isValidTimeString } from '@/lib/dates';
-import type { CalendarSync, Subtask, Task, TaskInput, TaskPriority } from '@/types/domain';
+import { addDays, addMonths, isValidDateString, isValidTimeString } from '@/lib/dates';
+import type { CalendarSync, Subtask, Task, TaskInput, TaskPriority, TaskRepeat } from '@/types/domain';
 
 export const MAX_SUBTASKS = 30;
 export const AI_MIN_SUBTASKS = 3;
@@ -10,6 +10,13 @@ export const MANUAL_MIN_ESTIMATE = 5;
 export const MANUAL_MAX_ESTIMATE = 480;
 
 export const PRIORITY_RANK: Record<TaskPriority, number> = { high: 0, medium: 1, low: 2 };
+
+export const REPEATS: TaskRepeat[] = ['weekly', 'monthly', 'quarterly', 'halfYearly', 'yearly'];
+const REPEAT_MONTHS = { monthly: 1, quarterly: 3, halfYearly: 6, yearly: 12 } as const;
+
+export function isTaskRepeat(value: unknown): value is TaskRepeat {
+  return REPEATS.includes(value as TaskRepeat);
+}
 
 export function isTaskPriority(value: unknown): value is TaskPriority {
   return value === 'high' || value === 'medium' || value === 'low';
@@ -253,6 +260,7 @@ export function taskToNewFields(input: TaskInput): {
   status: Task['status'];
   completedAt: null;
   calendar: CalendarSync;
+  repeat: TaskRepeat | null;
 } {
   const error = validateTaskInput(input);
   if (error) throw new Error(error);
@@ -267,5 +275,16 @@ export function taskToNewFields(input: TaskInput): {
     status: 'todo',
     completedAt: null,
     calendar: defaultCalendarSync(),
+    repeat: input.dueDate ? (input.repeat ?? null) : null,
+  };
+}
+
+// The next date counts from the day the task was finished, so late care moves the following one.
+export function nextOccurrence(task: Task, finishedOn: string): ReturnType<typeof taskToNewFields> | null {
+  if (!task.repeat || !task.dueDate) return null;
+  const dueDate = task.repeat === 'weekly' ? addDays(finishedOn, 7) : addMonths(finishedOn, REPEAT_MONTHS[task.repeat]);
+  return {
+    ...taskToNewFields({ ...task, dueDate }),
+    subtasks: task.subtasks.map((item) => ({ ...item, isDone: false })),
   };
 }

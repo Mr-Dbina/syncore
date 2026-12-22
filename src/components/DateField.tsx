@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { copy } from '@/lib/copy';
-import { formatDueDate, formatDueTime, pad2, parseLocalDate, toLocalDateString } from '@/lib/dates';
+import { formatDueDate, formatDueTime, formatLongDate, pad2, parseLocalDate, toLocalDateString } from '@/lib/dates';
 import { radius, spacing, useTheme } from '@/theme';
 
 import { BottomSheet } from './overlays';
@@ -23,6 +23,7 @@ export function DateField({
   disabled = false,
   helper,
   clearLabel,
+  showYear = false,
 }: {
   mode: 'date' | 'time';
   label: string;
@@ -32,6 +33,7 @@ export function DateField({
   disabled?: boolean;
   helper?: string;
   clearLabel: string;
+  showYear?: boolean;
 }) {
   const { colors, scheme } = useTheme();
   const [iosOpen, setIosOpen] = useState(false);
@@ -69,7 +71,8 @@ export function DateField({
     }
   };
 
-  const display = value ? (mode === 'date' ? formatDueDate(value) : formatDueTime(value)) : emptyText;
+  const formatDate = showYear ? formatLongDate : formatDueDate;
+  const display = value ? (mode === 'date' ? formatDate(value) : formatDueTime(value)) : emptyText;
 
   return (
     <View style={styles.wrap}>

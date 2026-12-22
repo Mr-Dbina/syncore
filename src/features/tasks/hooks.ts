@@ -3,7 +3,9 @@ import { useCallback, useRef, useState } from 'react';
 
 import { useToast } from '@/components/overlays';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { copy } from '@/lib/copy';
+import { enableSync } from '@/features/calendar/calendarSyncService';
+import { copy, fmt } from '@/lib/copy';
+import { formatLongDate } from '@/lib/dates';
 import { toAppError, type AppError } from '@/lib/errors';
 import type { Task } from '@/types/domain';
 
@@ -83,10 +85,31 @@ export function useFocusLoad<T>(load: (uid: string) => Promise<T>, deps: unknown
   };
 }
 
-// Optimistic completion toggle (Doc 4 2.9) with revert and toast on failure; one write per task at a time.
-export function useToggleTask(onChange: (task: Task) => void) {
+// Announces the task a repeating one left behind and syncs it when the finished one was synced.
+// A Google failure never undoes the completion; the new task keeps its own Retry.
+export function useNextTask() {
   const { user } = useAuth();
   const toast = useToast();
+  return useCallback(
+    async (finished: Task, created: Task) => {
+      if (created.dueDate) toast.show(fmt(copy.toast.nextTask, { date: formatLongDate(created.dueDate) }));
+      if (!user || !finished.calendar.enabled) return;
+      const failed = await enableSync(user.uid, created).then(
+        (result) => result.error !== null,
+        () => true,
+      );
+      if (failed) toast.show(copy.gcal.sync.nextFailed);
+    },
+    [user, toast],
+  );
+}
+
+// Optimistic completion toggle (Doc 4 2.9) with revert and toast on failure; one write per task at a time.
+// onCreated reloads the list when a repeating task added its next one.
+export function useToggleTask(onChange: (task: Task) => void, onCreated: () => Promise<void>) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const announceNext = useNextTask();
   const inFlight = useRef(new Set<string>());
   return useCallback(
     async (task: Task) => {
@@ -94,7 +117,12 @@ export function useToggleTask(onChange: (task: Task) => void) {
       inFlight.current.add(task.id);
       onChange(toggleRule(task));
       try {
-        onChange(await toggleAllSubtasks(user.uid, task));
+        const { task: saved, created } = await toggleAllSubtasks(user.uid, task);
+        onChange(saved);
+        if (created) {
+          void onCreated();
+          void announceNext(saved, created);
+        }
       } catch {
         onChange(task);
         toast.show(copy.toast.saveFailed);
@@ -102,7 +130,7 @@ export function useToggleTask(onChange: (task: Task) => void) {
         inFlight.current.delete(task.id);
       }
     },
-    [user, onChange, toast],
+    [user, onChange, onCreated, announceNext, toast],
   );
 }
 

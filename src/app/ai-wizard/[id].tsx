@@ -9,9 +9,12 @@ import { ConfirmDialog, useToast } from '@/components/overlays';
 import { AppButton, AppText, ErrorState, IconButton, Skeleton, SkeletonBlock, TextField } from '@/components/ui';
 import { generateBreakdown, generateQuestions, type AiAnswer, type AiQuestion } from '@/features/ai/aiService';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { withDogContext } from '@/features/projects/dog';
+import { getProject } from '@/features/projects/projectService';
 import { getTask, saveGeneratedSubtasks } from '@/features/tasks/taskService';
 import type { AiSubtaskInput } from '@/features/tasks/taskRules';
 import { copy, fmt } from '@/lib/copy';
+import { todayLocalDate } from '@/lib/dates';
 import { toAppError } from '@/lib/errors';
 import { radius, spacing, useTheme } from '@/theme';
 import type { Task } from '@/types/domain';
@@ -90,8 +93,15 @@ export default function AiWizardScreen() {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const task = taskRef.current ?? (await getTask(uid, id));
-      if (!task) throw new Error('missing task');
+      let task = taskRef.current;
+      if (!task) {
+        const stored = await getTask(uid, id);
+        if (!stored) throw new Error('missing task');
+        // Dog details only improve the questions, so a failed read never blocks the wizard.
+        const project = stored.projectId ? await getProject(uid, stored.projectId).catch(() => null) : null;
+        if (controller.signal.aborted) return;
+        task = withDogContext(stored, project, todayLocalDate());
+      }
       taskRef.current = task;
       setTaskTitle(task.title);
       const loaded = await generateQuestions(task, { signal: controller.signal });

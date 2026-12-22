@@ -49,7 +49,7 @@ export default function CalendarScreen() {
     (next: Task) => setData((current) => (current ? { ...current, tasks: replaceTask(current.tasks, next) } : current)),
     [setData],
   );
-  const toggle = useToggleTask(applyTask);
+  const toggle = useToggleTask(applyTask, loaded.refresh);
 
   const monthKey = `${month.year}-${month.monthIndex}`;
   const fresh = loaded.data?.key === monthKey;

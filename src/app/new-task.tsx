@@ -20,7 +20,15 @@ export default function NewTaskModal() {
       heading={copy.task.newTitle}
       submitLabel={copy.task.save}
       prefillNote={project ? fmt(copy.task.addedTo, { project: project.name }) : null}
-      initial={{ title: '', notes: '', dueDate, dueTime: null, priority: 'medium', projectId: project?.id ?? null }}
+      initial={{
+        title: '',
+        notes: '',
+        dueDate,
+        dueTime: null,
+        priority: 'medium',
+        projectId: project?.id ?? null,
+        repeat: null,
+      }}
       onSubmit={async (values) => {
         if (!user) throw new Error('signed out');
         const id = await createTask(user.uid, values);

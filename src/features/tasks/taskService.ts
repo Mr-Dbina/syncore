@@ -1,6 +1,7 @@
 import {
   addDoc,
   deleteDoc,
+  doc,
   getDoc,
   getDocs,
   limit,
@@ -13,6 +14,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 
+import { todayLocalDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { db } from '@/lib/firebase';
 import { taskDoc, tasksCol } from '@/lib/paths';
@@ -25,7 +27,9 @@ import {
   changeSubtaskPriority,
   deleteSubtask,
   editSubtask,
+  isTaskRepeat,
   moveSubtask as moveSubtaskRule,
+  nextOccurrence,
   normalizeAiSubtasks,
   sortSubtasks,
   taskToNewFields,
@@ -60,6 +64,7 @@ export function mapTask(id: string, data: Record<string, unknown>): Task {
             lastSyncedAt: toDate((data.calendar as Task['calendar']).lastSyncedAt),
           }
         : { enabled: false, eventId: null, calendarId: null, syncStatus: 'none', lastSyncedAt: null },
+    repeat: isTaskRepeat(data.repeat) ? data.repeat : null,
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
   };
@@ -88,7 +93,45 @@ export async function updateTask(uid: string, task: Task): Promise<void> {
     dueTime: task.dueTime,
     priority: task.priority,
     projectId: task.projectId,
+    repeat: task.dueDate ? (task.repeat ?? null) : null,
     updatedAt: serverTimestamp(),
+  });
+}
+
+export interface ChecklistResult {
+  task: Task;
+  // The next task, when finishing a repeating one created it.
+  created: Task | null;
+}
+
+// Every screen's completion goes through here. Finishing a repeating task creates the next one and clears
+// `repeat` on the finished one; the transaction re-reads it so a stale screen or a retry never creates two.
+async function writeChecklist(uid: string, next: Task, now: Date): Promise<ChecklistResult> {
+  const ref = taskDoc(uid, next.id);
+  const fields = {
+    subtasks: next.subtasks,
+    status: next.status,
+    completedAt: next.completedAt,
+    updatedAt: serverTimestamp(),
+  };
+  const upcoming = next.status === 'done' ? nextOccurrence(next, todayLocalDate(now)) : null;
+  if (!upcoming) {
+    await updateDoc(ref, fields);
+    return { task: next, created: null };
+  }
+  const nextRef = doc(tasksCol(uid));
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new AppError('NOT_FOUND', "We couldn't find that.");
+    const stillRepeats = isTaskRepeat(snapshot.data().repeat);
+    transaction.update(ref, { ...fields, repeat: null });
+    if (stillRepeats) {
+      transaction.set(nextRef, { ...upcoming, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    }
+    return {
+      task: { ...next, repeat: null },
+      created: stillRepeats ? { ...upcoming, id: nextRef.id, createdAt: null, updatedAt: null } : null,
+    };
   });
 }
 
@@ -102,15 +145,8 @@ export async function setTaskDone(uid: string, task: Task, done: boolean, now: D
   return next;
 }
 
-export async function toggleAllSubtasks(uid: string, task: Task, now: Date = new Date()): Promise<Task> {
-  const next = toggleAllRule(task, now);
-  await updateDoc(taskDoc(uid, task.id), {
-    subtasks: next.subtasks,
-    status: next.status,
-    completedAt: next.completedAt,
-    updatedAt: serverTimestamp(),
-  });
-  return next;
+export async function toggleAllSubtasks(uid: string, task: Task, now: Date = new Date()): Promise<ChecklistResult> {
+  return writeChecklist(uid, toggleAllRule(task, now), now);
 }
 
 export async function toggleSubtask(uid: string, task: Task, subtaskId: string, now: Date = new Date()): Promise<Task> {
@@ -292,20 +328,38 @@ export async function listTasks(
   return mergeTaskLists(dated, undated, MAX_LIST);
 }
 
+export const FINISHED_LIMIT = 100;
+
+// Open care for a dog page. Equality-only filters need no composite index; sorted here, undated last.
+export async function listOpenTasks(uid: string, projectId: string): Promise<{ tasks: Task[]; truncated: boolean }> {
+  const lists = await Promise.all(
+    (['todo', 'in_progress'] as const).map((status) =>
+      run(uid, where('projectId', '==', projectId), where('status', '==', status), limit(MAX_LIST)),
+    ),
+  );
+  const tasks = lists.flat().sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
+  return { tasks, truncated: lists.some((list) => list.length === MAX_LIST) };
+}
+
+// Newest finished care for a dog page (IDX-3).
+export async function listFinishedTasks(uid: string, projectId: string): Promise<Task[]> {
+  return run(
+    uid,
+    where('projectId', '==', projectId),
+    where('status', '==', 'done'),
+    orderBy('completedAt', 'desc'),
+    limit(FINISHED_LIMIT),
+  );
+}
+
 // Q-6: status per project task, used for project progress counts.
 export async function listProjectStatuses(uid: string, projectId: string): Promise<Pick<Task, 'status'>[]> {
   return run(uid, where('projectId', '==', projectId), limit(500));
 }
 
 // Writes an already-computed checklist state in one update (used when one edit changes several subtask fields).
-export async function saveChecklist(uid: string, next: Task): Promise<Task> {
-  await updateDoc(taskDoc(uid, next.id), {
-    subtasks: next.subtasks,
-    status: next.status,
-    completedAt: next.completedAt,
-    updatedAt: serverTimestamp(),
-  });
-  return next;
+export async function saveChecklist(uid: string, next: Task, now: Date = new Date()): Promise<ChecklistResult> {
+  return writeChecklist(uid, next, now);
 }
 
 export function newSubtaskId(): string {

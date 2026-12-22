@@ -51,7 +51,12 @@ jest.mock('@/features/tasks/taskService', () => ({
 }));
 
 jest.mock('@/features/calendar/SyncCard', () => ({ SyncCard: () => null }));
-jest.mock('@/features/calendar/calendarSyncService', () => ({ deleteTaskWithEvent: jest.fn() }));
+jest.mock('@/features/calendar/calendarSyncService', () => ({ deleteTaskWithEvent: jest.fn(), enableSync: jest.fn() }));
+
+const mockGetProject = jest.fn();
+jest.mock('@/features/projects/projectService', () => ({
+  getProject: (...args: unknown[]) => mockGetProject(...args),
+}));
 
 const mockAi = { generateQuestions: jest.fn(), generateBreakdown: jest.fn() };
 jest.mock('@/features/ai/aiService', () => ({
@@ -307,5 +312,22 @@ describe('TEST-6 AI wizard (SCR-10)', () => {
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
     expect(signal?.aborted).toBe(true);
     expect(mockService.saveGeneratedSubtasks).not.toHaveBeenCalled();
+  });
+});
+
+describe('AI for a dog task', () => {
+  it('sends dog details, and still works when the dog cannot be read', async () => {
+    mockService.getTask.mockResolvedValue(makeTask({ projectId: 'p1' }));
+    const dog = { breed: 'Aspin', birthday: null, notes: 'Shy', log: [] };
+    mockGetProject.mockResolvedValueOnce({ id: 'p1', name: 'Mocha', dog });
+    const first = await render(<AiWizardScreen />, { wrapper: Providers });
+    await waitFor(() => expect(mockAi.generateQuestions).toHaveBeenCalledTimes(1));
+    expect(mockAi.generateQuestions.mock.calls[0][0].notes).toContain('a dog named Mocha. Breed: Aspin.');
+    await first.unmount();
+
+    mockGetProject.mockRejectedValueOnce(new Error('offline'));
+    await render(<AiWizardScreen />, { wrapper: Providers });
+    await waitFor(() => expect(mockAi.generateQuestions).toHaveBeenCalledTimes(2));
+    expect(mockAi.generateQuestions.mock.calls[1][0].notes).toBe('');
   });
 });

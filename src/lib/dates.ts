@@ -42,12 +42,25 @@ export function addDays(dateString: string, days: number): string {
   return toLocalDateString(date);
 }
 
+// Clamps to the last day of a shorter month: Jan 31 + 1 month = Feb 28 or 29.
+export function addMonths(dateString: string, months: number): string {
+  const date = parseLocalDate(dateString);
+  const lastDay = new Date(date.getFullYear(), date.getMonth() + months + 1, 0).getDate();
+  return toLocalDateString(new Date(date.getFullYear(), date.getMonth() + months, Math.min(date.getDate(), lastDay)));
+}
+
 export function nextDateString(dateString: string): string {
   return addDays(dateString, 1);
 }
 
 export function formatDueDate(dateString: string, locale?: string): string {
   return new Intl.DateTimeFormat(locale, { weekday: 'short', month: 'short', day: 'numeric' }).format(
+    parseLocalDate(dateString),
+  );
+}
+
+export function formatLongDate(dateString: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', year: 'numeric' }).format(
     parseLocalDate(dateString),
   );
 }

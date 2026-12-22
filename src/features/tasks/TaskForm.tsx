@@ -6,15 +6,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DateField } from '@/components/DateField';
 import { BottomSheet, ConfirmDialog } from '@/components/overlays';
-import { AppButton, AppText, IconButton, InlineBanner, SegmentedControl, TextField } from '@/components/ui';
+import { AppButton, AppText, FilterChip, IconButton, InlineBanner, SegmentedControl, TextField } from '@/components/ui';
 import { projectTint } from '@/features/projects/projectTint';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { copy, copyText } from '@/lib/copy';
 import { AppError } from '@/lib/errors';
 import { radius, spacing, useTheme } from '@/theme';
-import type { TaskPriority } from '@/types/domain';
+import type { TaskPriority, TaskRepeat } from '@/types/domain';
 
-import { validateTaskInput } from './taskRules';
+import { REPEATS, validateTaskInput } from './taskRules';
 
 export interface TaskFormValues {
   title: string;
@@ -23,6 +23,7 @@ export interface TaskFormValues {
   dueTime: string | null;
   priority: TaskPriority;
   projectId: string | null;
+  repeat: TaskRepeat | null;
 }
 
 const PRIORITIES: { value: TaskPriority; label: string }[] = [
@@ -38,7 +39,8 @@ function same(a: TaskFormValues, b: TaskFormValues) {
     a.dueDate === b.dueDate &&
     a.dueTime === b.dueTime &&
     a.priority === b.priority &&
-    a.projectId === b.projectId
+    a.projectId === b.projectId &&
+    a.repeat === b.repeat
   );
 }
 
@@ -49,6 +51,7 @@ export function TaskForm({
   onSubmit,
   onDelete,
   prefillNote,
+  canRepeat = true,
 }: {
   heading: string;
   initial: TaskFormValues;
@@ -57,6 +60,7 @@ export function TaskForm({
   onSubmit: (values: TaskFormValues) => Promise<(() => void) | void>;
   onDelete?: () => Promise<void>;
   prefillNote?: string | null;
+  canRepeat?: boolean;
 }) {
   const { colors, scheme } = useTheme();
   const router = useRouter();
@@ -94,7 +98,10 @@ export function TaskForm({
   const set = <K extends keyof TaskFormValues>(key: K, value: TaskFormValues[K]) => {
     setValues((current) => {
       const next = { ...current, [key]: value };
-      if (key === 'dueDate' && value === null) next.dueTime = null;
+      if (key === 'dueDate' && value === null) {
+        next.dueTime = null;
+        next.repeat = null;
+      }
       return next;
     });
     setError(null);
@@ -195,6 +202,28 @@ export function TaskForm({
               helper={copy.task.field.timeNeedsDate}
             />
           </View>
+          {canRepeat ? (
+            <View style={styles.field}>
+              <AppText variant="label">{copy.task.field.repeat}</AppText>
+              {values.dueDate ? (
+                <View style={styles.chips}>
+                  {[null, ...REPEATS].map((item) => (
+                    <FilterChip
+                      key={item ?? 'none'}
+                      label={item ? copy.task.repeat[item] : copy.task.repeatNone}
+                      selected={values.repeat === item}
+                      onPress={() => {
+                        if (!saving) set('repeat', item);
+                      }}
+                    />
+                  ))}
+                </View>
+              ) : null}
+              <AppText variant="bodySmall" muted>
+                {values.dueDate ? copy.task.field.repeatHelp : copy.task.field.timeNeedsDate}
+              </AppText>
+            </View>
+          ) : null}
           <SegmentedControl
             label={copy.task.field.priority}
             options={PRIORITIES}
@@ -313,6 +342,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxxl },
   dateRow: { flexDirection: 'row', gap: spacing.md },
   field: { gap: spacing.xs + 2 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm },
   pickerRow: {
     minHeight: 48,
     borderRadius: radius.md,

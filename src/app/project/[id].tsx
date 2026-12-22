@@ -14,16 +14,25 @@ import {
   InlineBanner,
   ProgressBar,
   ScreenHeader,
+  SectionHeader,
   Skeleton,
   SkeletonBlock,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { buildHistory, vetSummary } from '@/features/projects/dog';
+import { DogHistory, DogProfileCard } from '@/features/projects/DogSections';
 import { deleteProjectCascade, getProject } from '@/features/projects/projectService';
 import { projectTint } from '@/features/projects/projectTint';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { replaceTask, useFocusLoad, useToggleTask } from '@/features/tasks/hooks';
 import { countByProject } from '@/features/tasks/taskLists';
-import { listProjectStatuses, listTasks } from '@/features/tasks/taskService';
+import {
+  FINISHED_LIMIT,
+  listFinishedTasks,
+  listOpenTasks,
+  listProjectStatuses,
+  listTasks,
+} from '@/features/tasks/taskService';
 import { copy, fmt } from '@/lib/copy';
 import { todayLocalDate } from '@/lib/dates';
 import { radius, spacing, useTheme } from '@/theme';
@@ -39,12 +48,15 @@ export default function ProjectDetailScreen() {
   const today = todayLocalDate();
   const loaded = useFocusLoad(
     async (uid) => {
-      const [project, list, statuses] = await Promise.all([
-        getProject(uid, id),
-        listTasks(uid, { projectId: id }),
-        listProjectStatuses(uid, id),
+      const [project, statuses] = await Promise.all([getProject(uid, id), listProjectStatuses(uid, id)]);
+      const counts = countByProject(statuses);
+      if (!project?.dog) return { project, ...(await listTasks(uid, { projectId: id })), finished: [], counts };
+      // Finished care loads on its own: if it fails, upcoming care still shows.
+      const [open, finished] = await Promise.all([
+        listOpenTasks(uid, id),
+        listFinishedTasks(uid, id).catch(() => null),
       ]);
-      return { project, ...list, counts: countByProject(statuses) };
+      return { project, ...open, finished, counts };
     },
     [id],
   );
@@ -67,7 +79,7 @@ export default function ProjectDetailScreen() {
       }),
     [setData],
   );
-  const toggle = useToggleTask(applyTask);
+  const toggle = useToggleTask(applyTask, loaded.refresh);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -120,6 +132,13 @@ export default function ProjectDetailScreen() {
   }
 
   const tint = projectTint(project.id, scheme);
+  const { dog } = project;
+  // A task ticked on this page moves to History right away.
+  const tasks = dog ? data.tasks.filter((task) => task.status !== 'done') : data.tasks;
+  const finished = [...data.tasks.filter((task) => task.status === 'done'), ...(data.finished ?? [])];
+  const history = dog ? buildHistory(finished, dog.log) : [];
+  const historyLimited = (data.finished?.length ?? 0) >= FINISHED_LIMIT;
+  const openTask = (taskId: string) => router.push({ pathname: '/task/[id]', params: { id: taskId } });
   const addTask = () => router.push({ pathname: '/new-task', params: { projectId: project.id } });
 
   return (
@@ -156,8 +175,21 @@ export default function ProjectDetailScreen() {
           <ProgressBar done={data.counts.done} total={data.counts.total} label={project.name} />
         </View>
         <View style={styles.list}>
+          {dog ? (
+            <>
+              <DogProfileCard dog={dog} />
+              <SectionHeader title={copy.dog.upcoming} count={tasks.length} />
+            </>
+          ) : null}
           {data.truncated ? <InlineBanner text={copy.tasks.limitBanner} /> : null}
-          {data.tasks.length === 0 ? (
+          {dog && tasks.length === 0 ? (
+            <>
+              <AppText variant="bodySmall" muted>
+                {copy.dog.upcomingEmpty}
+              </AppText>
+              <AppButton label={copy.action.addTask} icon="add" onPress={addTask} />
+            </>
+          ) : tasks.length === 0 ? (
             <EmptyState
               title={copy.project.emptyTitle}
               body={copy.project.emptyBody}
@@ -166,18 +198,30 @@ export default function ProjectDetailScreen() {
             />
           ) : (
             <>
-              {data.tasks.map((task) => (
+              {tasks.map((task) => (
                 <TaskCard
                   key={task.id}
                   task={task}
                   today={today}
-                  onPress={() => router.push({ pathname: '/task/[id]', params: { id: task.id } })}
+                  onPress={() => openTask(task.id)}
                   onToggle={() => void toggle(task)}
                 />
               ))}
               <AppButton label={copy.action.addTask} icon="add" onPress={addTask} />
             </>
           )}
+          {dog && user ? (
+            <DogHistory
+              uid={user.uid}
+              projectId={project.id}
+              items={history}
+              failed={data.finished === null}
+              limited={historyLimited}
+              summary={() => vetSummary(project, tasks, history, today, historyLimited)}
+              onChanged={loaded.refresh}
+              onOpenTask={openTask}
+            />
+          ) : null}
         </View>
       </ScrollView>
 
@@ -204,7 +248,7 @@ export default function ProjectDetailScreen() {
       <ConfirmDialog
         visible={confirmDelete}
         title={copy.project.deleteTitle}
-        body={copy.project.deleteBody}
+        body={dog ? copy.dog.deleteBody : copy.project.deleteBody}
         confirmLabel={copy.project.deleteConfirm}
         destructive
         pending={deleting}

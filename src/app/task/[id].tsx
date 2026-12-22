@@ -27,7 +27,7 @@ import { deleteTaskWithEvent } from '@/features/calendar/calendarSyncService';
 import { SyncCard } from '@/features/calendar/SyncCard';
 import { projectTint } from '@/features/projects/projectTint';
 import { useProjects } from '@/features/projects/ProjectsProvider';
-import { useFocusLoad } from '@/features/tasks/hooks';
+import { useFocusLoad, useNextTask } from '@/features/tasks/hooks';
 import { subtaskProgress } from '@/features/tasks/taskLists';
 import {
   MANUAL_MAX_ESTIMATE,
@@ -66,6 +66,7 @@ export default function TaskDetailScreen() {
   const { colors, scheme } = useTheme();
   const { user } = useAuth();
   const { byId } = useProjects();
+  const announceNext = useNextTask();
   const loaded = useFocusLoad((uid) => getTask(uid, id), [id]);
   const task = loaded.data;
   const [saving, setSaving] = useState(false);
@@ -94,7 +95,11 @@ export default function TaskDetailScreen() {
     const previous = task;
     loaded.setData(() => next);
     try {
-      await saveChecklist(user.uid, next);
+      const { task: saved, created } = await saveChecklist(user.uid, next);
+      if (created) {
+        loaded.setData(() => saved);
+        void announceNext(saved, created);
+      }
       onDone?.();
       return true;
     } catch {
@@ -247,6 +252,14 @@ export default function TaskDetailScreen() {
               <AppText variant="caption" muted>
                 {formatDueDate(task.dueDate)}
                 {task.dueTime ? ` · ${formatDueTime(task.dueTime)}` : ''}
+              </AppText>
+            </View>
+          ) : null}
+          {task.repeat ? (
+            <View style={[styles.chip, { backgroundColor: colors.surface2 }]}>
+              <Ionicons name="repeat-outline" size={14} color={colors.textMuted} />
+              <AppText variant="caption" muted>
+                {copy.task.repeat[task.repeat]}
               </AppText>
             </View>
           ) : null}

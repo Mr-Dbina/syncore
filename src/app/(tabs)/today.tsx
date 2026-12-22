@@ -50,7 +50,7 @@ export default function TodayScreen() {
       ),
     [setData],
   );
-  const toggle = useToggleTask(applyTask);
+  const toggle = useToggleTask(applyTask, loaded.refresh);
   const now = new Date();
   const greeting = fmt(copy.today.greeting[greetingKey(now)], { name: firstName(profile?.displayName) });
   const dateLine = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);

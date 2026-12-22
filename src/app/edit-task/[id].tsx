@@ -58,7 +58,9 @@ export default function EditTaskModal() {
         dueTime: task.dueTime,
         priority: task.priority,
         projectId: task.projectId,
+        repeat: task.repeat ?? null,
       }}
+      canRepeat={task.status !== 'done'}
       onSubmit={async (values) => {
         if (!user) throw new Error('signed out');
         try {
