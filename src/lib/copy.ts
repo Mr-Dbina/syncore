@@ -34,8 +34,6 @@ const toast = {
   taskDeleted: 'Task deleted',
   projectDeleted: 'Project deleted',
   nextTask: 'Done. Next one is due {date}.',
-  logSaved: 'Added to history',
-  logDeleted: 'Entry deleted',
 } as const;
 
 const today = {
@@ -173,8 +171,7 @@ const ai = {
   offer: {
     title: 'Do you want to cut this task into subtasks?',
     body: 'Five quick questions. About two minutes. Your task stays as it is if you say no.',
-    privacy:
-      "Only this task's title, notes, and your answers are sent to AI when you tap Yes. For a dog's task, that dog's name, breed, age, and notes are sent too.",
+    privacy: "Only this task's title, notes, and your answers are sent to AI when you tap Yes.",
     yes: 'Yes, break it down',
     no: 'No, keep it as is',
   },
@@ -281,62 +278,6 @@ const project = {
   pickerTitle: 'Choose a project',
   loading: 'Loading project',
   errorTitle: "Couldn't load this project.",
-} as const;
-
-const dog = {
-  toggle: 'This is a dog',
-  toggleHelp: 'Adds a profile, health history, and a vet summary.',
-  breed: 'Breed',
-  birthday: 'Birthday',
-  noBirthday: 'Not set',
-  clearBirthday: 'Clear birthday',
-  notes: 'Notes',
-  notesPlaceholder: 'Allergies, food, medicine, or habits',
-  notesHint: 'Used by AI when you break down a task for this dog.',
-  breedOverLimit: 'Breed can be up to 60 characters.',
-  birthdayInvalid: 'Pick a birthday that is not in the future.',
-  notesOverLimit: 'Notes can be up to 500 characters.',
-  removeTitle: 'Remove the dog profile?',
-  removeBody:
-    "This deletes the breed, birthday, notes, and every history entry you added. Tasks are kept. This can't be undone.",
-  removeConfirm: 'Remove profile',
-  deleteBody:
-    "This deletes the dog's profile and every history entry you added. Its tasks will be kept without a project. This can't be undone.",
-  age: {
-    years: '{count} years old',
-    year: '1 year old',
-    months: '{count} months old',
-    month: '1 month old',
-    new: 'Under 1 month old',
-  },
-  born: 'Born {date}',
-  profileEmpty: 'No details yet. Edit this project to add breed, birthday, and notes.',
-  upcoming: 'Upcoming care',
-  upcomingEmpty: 'No care planned. Add a task such as a vet visit or deworming.',
-  history: 'History',
-  historyEmpty: 'Finished care shows up here. You can also add a weight or note.',
-  historyError: "Couldn't load finished care.",
-  historyLimit: 'Only the latest 100 finished tasks are included.',
-  addEntry: 'Add weight or note',
-  entryDate: 'Date',
-  entryNote: 'Note',
-  entryWeight: 'Weight in kg (optional)',
-  entryEmpty: 'Add a note or a weight.',
-  entryNoteOverLimit: 'Notes can be up to 300 characters.',
-  entryDateInvalid: 'Pick a date that is not in the future.',
-  entryWeightInvalid: 'Enter a weight from 0.1 to 150 kg.',
-  entryLimit: 'A dog can have up to 200 added entries. Delete one to add another.',
-  entrySaveFailed: "Couldn't save the entry. Try again.",
-  entryDeleteFailed: "Couldn't delete the entry. Try again.",
-  entryDelete: 'Delete entry',
-  entryDeleteTitle: 'Delete this entry?',
-  entryDeleteBody: "This removes it from the history. This can't be undone.",
-  weight: '{kg} kg',
-  share: 'Share vet summary',
-  shareFailed: "Couldn't open sharing. Try again.",
-  summaryTitle: '{name}: care summary',
-  none: 'None recorded',
-  noDate: 'No date',
 } as const;
 
 const calendar = {
@@ -582,7 +523,6 @@ export const copy = {
   deleteAccount,
   projects,
   project,
-  dog,
   calendar,
   auth,
   validation,

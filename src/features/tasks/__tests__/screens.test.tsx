@@ -54,8 +54,6 @@ const mockService = {
   listMonth: jest.fn(),
   listProjectStatuses: jest.fn(),
   toggleAllSubtasks: jest.fn(),
-  listOpenTasks: jest.fn(),
-  listFinishedTasks: jest.fn(),
 };
 const mockEnableSync = jest.fn();
 jest.mock('@/features/calendar/calendarSyncService', () => ({
@@ -63,10 +61,6 @@ jest.mock('@/features/calendar/calendarSyncService', () => ({
 }));
 jest.mock('@/features/tasks/taskService', () => ({
   MONTH_LIMIT: 300,
-  FINISHED_LIMIT: 100,
-  newSubtaskId: () => 'log-1',
-  listOpenTasks: (...args: unknown[]) => mockService.listOpenTasks(...args),
-  listFinishedTasks: (...args: unknown[]) => mockService.listFinishedTasks(...args),
   listHome: (...args: unknown[]) => mockService.listHome(...args),
   listTasks: (...args: unknown[]) => mockService.listTasks(...args),
   listMonth: (...args: unknown[]) => mockService.listMonth(...args),
@@ -74,9 +68,8 @@ jest.mock('@/features/tasks/taskService', () => ({
   toggleAllSubtasks: (...args: unknown[]) => mockService.toggleAllSubtasks(...args),
 }));
 
-const mockProjectService = { getProject: jest.fn(), deleteProjectCascade: jest.fn(), addLogEntry: jest.fn() };
+const mockProjectService = { getProject: jest.fn(), deleteProjectCascade: jest.fn() };
 jest.mock('@/features/projects/projectService', () => ({
-  addLogEntry: (...args: unknown[]) => mockProjectService.addLogEntry(...args),
   getProject: (...args: unknown[]) => mockProjectService.getProject(...args),
   deleteProjectCascade: (...args: unknown[]) => mockProjectService.deleteProjectCascade(...args),
 }));
@@ -357,76 +350,6 @@ describe('TEST-10 Projects', () => {
     await user.press(confirms[confirms.length - 1]);
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(mockProjectService.deleteProjectCascade).toHaveBeenCalledWith('alice', 'p1');
-  });
-});
-
-describe('Dog page', () => {
-  const dog = {
-    breed: 'Aspin',
-    birthday: '2023-12-01',
-    notes: 'Allergic to chicken',
-    log: [{ id: 'l1', date: '2026-12-10', note: 'After bath', weightKg: 12.5 }],
-  };
-
-  beforeEach(() => {
-    mockParams = { id: 'p1' };
-    mockProjectService.getProject.mockResolvedValue({ id: 'p1', name: 'Mocha', dog });
-    mockService.listProjectStatuses.mockResolvedValue([{ status: 'todo' }]);
-    mockService.listFinishedTasks.mockResolvedValue([
-      makeTask({ title: 'Rabies shot', status: 'done', completedAt: new Date(2026, 10, 5) }),
-    ]);
-  });
-
-  it('shows the profile, history, and next task; a Google failure keeps the completion', async () => {
-    const synced = { ...defaultCalendarSync(), enabled: true, eventId: 'e1' };
-    const deworm = makeTask({ title: 'Deworm', dueDate: '2026-12-30', repeat: 'quarterly', calendar: synced });
-    const created = makeTask({ title: 'Deworm', dueDate: '2027-03-31', repeat: 'quarterly' });
-    mockService.listOpenTasks
-      .mockResolvedValueOnce({ tasks: [deworm], truncated: false })
-      .mockResolvedValue({ tasks: [created], truncated: false });
-    mockService.toggleAllSubtasks.mockImplementation(async (_uid: string, task: Task) => ({
-      task: { ...task, status: 'done', completedAt: new Date(2026, 11, 31), repeat: null },
-      created,
-    }));
-    mockEnableSync.mockResolvedValue({ task: created, error: new Error('google') });
-    const user = userEvent.setup();
-    await render(<ProjectDetailScreen />, { wrapper: Providers });
-    expect(await screen.findByText('Aspin · 3 years old')).toBeOnTheScreen();
-    expect(screen.getByText('12.5 kg')).toBeOnTheScreen();
-    expect(screen.getByText('Rabies shot')).toBeOnTheScreen();
-    expect(mockService.listTasks).not.toHaveBeenCalled();
-
-    await user.press(screen.getByRole('checkbox', { name: fmt(copy.task.markComplete, { title: 'Deworm' }) }));
-    expect(await screen.findByText(copy.gcal.sync.nextFailed)).toBeOnTheScreen();
-    expect(mockEnableSync).toHaveBeenCalledWith('alice', created);
-    expect(mockService.listOpenTasks).toHaveBeenCalledTimes(2);
-  });
-
-  it('keeps upcoming care and blocks sharing when finished care cannot load', async () => {
-    mockService.listOpenTasks.mockResolvedValue({ tasks: [makeTask({ title: 'Vet visit' })], truncated: false });
-    mockService.listFinishedTasks.mockRejectedValue(new Error('index building'));
-    await render(<ProjectDetailScreen />, { wrapper: Providers });
-    expect(await screen.findByText('Vet visit')).toBeOnTheScreen();
-    expect(screen.getByText(copy.dog.historyError)).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: copy.dog.share })).toBeDisabled();
-  });
-
-  it('validates and saves a weight entry', async () => {
-    mockService.listOpenTasks.mockResolvedValue({ tasks: [], truncated: false });
-    mockProjectService.addLogEntry.mockResolvedValue(undefined);
-    const user = userEvent.setup();
-    await render(<ProjectDetailScreen />, { wrapper: Providers });
-    await user.press(await screen.findByRole('button', { name: copy.dog.addEntry }));
-    await user.press(screen.getByRole('button', { name: copy.action.save }));
-    expect(screen.getByText(copy.dog.entryEmpty)).toBeOnTheScreen();
-    await user.type(screen.getByLabelText(copy.dog.entryWeight), '13,2');
-    await user.press(screen.getByRole('button', { name: copy.action.save }));
-    expect(mockProjectService.addLogEntry).toHaveBeenCalledWith('alice', 'p1', {
-      id: 'log-1',
-      date: '2026-12-31',
-      note: '',
-      weightKg: 13.2,
-    });
   });
 });
 

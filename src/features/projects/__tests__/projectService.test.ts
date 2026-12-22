@@ -1,11 +1,4 @@
-import {
-  addLogEntry,
-  createProject,
-  deleteLogEntry,
-  deleteProjectCascade,
-  updateProject,
-  validateProjectName,
-} from '../projectService';
+import { createProject, deleteProjectCascade, updateProject, validateProjectName } from '../projectService';
 import { fnv1a32, projectTint, projectTintIndex } from '../projectTint';
 
 const mockDb = { name: 'db' };
@@ -25,7 +18,6 @@ const mockWhere = jest.fn();
 const mockLimit = jest.fn();
 const mockOrderBy = jest.fn();
 const mockServerTimestamp = jest.fn(() => 'SERVER_TS');
-const mockTransaction = { get: jest.fn(), update: jest.fn() };
 const mockBatches: { update: jest.Mock; delete: jest.Mock; commit: jest.Mock }[] = [];
 
 jest.mock('firebase/firestore', () => ({
@@ -35,7 +27,6 @@ jest.mock('firebase/firestore', () => ({
   limit: (...args: unknown[]) => mockLimit(...args),
   orderBy: (...args: unknown[]) => mockOrderBy(...args),
   query: (...args: unknown[]) => mockQuery(...args),
-  runTransaction: (_db: unknown, work: (transaction: unknown) => Promise<unknown>) => work(mockTransaction),
   serverTimestamp: () => mockServerTimestamp(),
   updateDoc: (...args: unknown[]) => mockUpdateDoc(...args),
   where: (...args: unknown[]) => mockWhere(...args),
@@ -75,46 +66,11 @@ describe('projectService', () => {
     await expect(createProject('alice', 'Overflow')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
   });
 
-  it('creates a dog with an empty log', async () => {
-    mockGetDocs.mockResolvedValueOnce({ size: 0 });
-    mockAddDoc.mockResolvedValueOnce({ id: 'p1' });
-    await createProject('alice', 'Mocha', { breed: ' Aspin ', birthday: '2023-05-01', notes: '' });
-    expect(mockAddDoc.mock.calls[0][1]).toMatchObject({
-      name: 'Mocha',
-      dog: { breed: 'Aspin', birthday: '2023-05-01', notes: '', log: [] },
-    });
-  });
-
-  it('edits a dog without writing its log', async () => {
-    await updateProject('alice', 'p1', 'Mocha', { breed: 'Aspin', birthday: null, notes: ' Shy ' });
-    expect(mockUpdateDoc.mock.calls[0][1]).toEqual({
-      name: 'Mocha',
-      'dog.breed': 'Aspin',
-      'dog.birthday': null,
-      'dog.notes': 'Shy',
-      updatedAt: 'SERVER_TS',
-    });
-  });
-
-  it('adds and deletes log entries from the stored log, and stops at 200', async () => {
-    const entry = (id: string) => ({ id, date: '2026-12-01', note: 'x', weightKg: null });
-    const stored = (log: unknown[]) => mockTransaction.get.mockResolvedValueOnce({ data: () => ({ dog: { log } }) });
-    stored([entry('a')]);
-    await addLogEntry('alice', 'p1', entry('b'));
-    expect(mockTransaction.update.mock.calls[0][1]['dog.log']).toEqual([entry('a'), entry('b')]);
-    stored([entry('a'), entry('b')]);
-    await deleteLogEntry('alice', 'p1', 'a');
-    expect(mockTransaction.update.mock.calls[1][1]['dog.log']).toEqual([entry('b')]);
-    stored(Array.from({ length: 200 }, (_, index) => entry(String(index))));
-    await expect(addLogEntry('alice', 'p1', entry('z'))).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-    expect(mockTransaction.update).toHaveBeenCalledTimes(2);
-  });
-
   it('renames a project', async () => {
-    await updateProject('alice', 'p1', '  Thesis  ', null);
+    await updateProject('alice', 'p1', '  Thesis  ');
     expect(mockUpdateDoc).toHaveBeenCalledWith(
       { path: 'users/alice/projects/p1' },
-      { name: 'Thesis', dog: null, updatedAt: 'SERVER_TS' },
+      { name: 'Thesis', updatedAt: 'SERVER_TS' },
     );
   });
 

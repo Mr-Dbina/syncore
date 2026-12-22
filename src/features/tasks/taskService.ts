@@ -323,30 +323,6 @@ export async function listHome(uid: string, firstDay: string, lastDay: string): 
   return { open: mergeTaskLists(dated, undated, MAX_LIST).tasks, scheduled };
 }
 
-export const FINISHED_LIMIT = 100;
-
-// Open care for a dog page. Equality-only filters need no composite index; sorted here, undated last.
-export async function listOpenTasks(uid: string, projectId: string): Promise<{ tasks: Task[]; truncated: boolean }> {
-  const lists = await Promise.all(
-    (['todo', 'in_progress'] as const).map((status) =>
-      run(uid, where('projectId', '==', projectId), where('status', '==', status), limit(MAX_LIST)),
-    ),
-  );
-  const tasks = lists.flat().sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
-  return { tasks, truncated: lists.some((list) => list.length === MAX_LIST) };
-}
-
-// Newest finished care for a dog page (IDX-3).
-export async function listFinishedTasks(uid: string, projectId: string): Promise<Task[]> {
-  return run(
-    uid,
-    where('projectId', '==', projectId),
-    where('status', '==', 'done'),
-    orderBy('completedAt', 'desc'),
-    limit(FINISHED_LIMIT),
-  );
-}
-
 // Q-6: status per project task, used for project progress counts.
 export async function listProjectStatuses(uid: string, projectId: string): Promise<Pick<Task, 'status'>[]> {
   return run(uid, where('projectId', '==', projectId), limit(500));

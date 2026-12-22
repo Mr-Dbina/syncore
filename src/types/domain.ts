@@ -47,27 +47,9 @@ export interface TaskInput {
   repeat?: TaskRepeat | null;
 }
 
-export interface DogLogEntry {
-  id: string;
-  date: string;
-  note: string;
-  weightKg: number | null;
-}
-
-export interface DogDetails {
-  breed: string;
-  birthday: string | null;
-  notes: string;
-}
-
-export interface DogProfile extends DogDetails {
-  log: DogLogEntry[];
-}
-
 export interface Project {
   id: string;
   name: string;
-  dog?: DogProfile | null;
   createdAt: Date | null;
   updatedAt: Date | null;
 }

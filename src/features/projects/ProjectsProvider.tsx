@@ -2,14 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { useAuth } from '@/features/auth/AuthProvider';
 
-import type { DogProfile } from '@/types/domain';
-
 import { listProjects } from './projectService';
 
 export interface ProjectSummary {
   id: string;
   name: string;
-  dog?: DogProfile | null;
   updatedAt?: Date | null;
 }
 

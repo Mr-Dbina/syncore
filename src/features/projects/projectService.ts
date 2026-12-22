@@ -5,21 +5,16 @@ import {
   limit,
   orderBy,
   query,
-  runTransaction,
   serverTimestamp,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
 
-import { copy } from '@/lib/copy';
 import { db } from '@/lib/firebase';
 import { AppError } from '@/lib/errors';
 import { projectDoc, projectsCol, tasksCol } from '@/lib/paths';
 import { toDate } from '@/lib/timestamps';
-import type { DogDetails, DogLogEntry, DogProfile } from '@/types/domain';
-
-import { MAX_LOG_ENTRIES, mapDog } from './dog';
 
 const MAX_PROJECTS = 100;
 const MAX_DELETE_PASSES = 20;
@@ -32,11 +27,7 @@ export function validateProjectName(name: string): string | null {
   return null;
 }
 
-function dogFields(dog: DogDetails): DogDetails {
-  return { breed: dog.breed.trim(), birthday: dog.birthday, notes: dog.notes.trim() };
-}
-
-export async function createProject(uid: string, name: string, dog: DogDetails | null = null): Promise<string> {
+export async function createProject(uid: string, name: string): Promise<string> {
   const error = validateProjectName(name);
   if (error) throw new Error(error);
   const existing = await getDocs(query(projectsCol(uid), limit(MAX_PROJECTS)));
@@ -45,67 +36,32 @@ export async function createProject(uid: string, name: string, dog: DogDetails |
   }
   const ref = await addDoc(projectsCol(uid), {
     name: name.trim(),
-    ...(dog ? { dog: { ...dogFields(dog), log: [] } } : {}),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
   return ref.id;
 }
 
-// Dotted paths leave dog.log untouched. A null dog removes the profile and its log.
-export async function updateProject(
-  uid: string,
-  projectId: string,
-  name: string,
-  dog: DogDetails | null,
-): Promise<void> {
+export async function updateProject(uid: string, projectId: string, name: string): Promise<void> {
   const error = validateProjectName(name);
   if (error) throw new Error(error);
-  const details = dog ? dogFields(dog) : null;
   await updateDoc(projectDoc(uid, projectId), {
     name: name.trim(),
-    ...(details
-      ? { 'dog.breed': details.breed, 'dog.birthday': details.birthday, 'dog.notes': details.notes }
-      : { dog: null }),
     updatedAt: serverTimestamp(),
   });
-}
-
-// Reads and writes in one transaction so two phones cannot overwrite each other's entries.
-async function changeLog(uid: string, projectId: string, change: (log: DogLogEntry[]) => DogLogEntry[]): Promise<void> {
-  await runTransaction(db, async (transaction) => {
-    const ref = projectDoc(uid, projectId);
-    const dog = mapDog((await transaction.get(ref)).data()?.dog);
-    if (!dog) throw new AppError('NOT_FOUND', "We couldn't find that.");
-    transaction.update(ref, { 'dog.log': change(dog.log), updatedAt: serverTimestamp() });
-  });
-}
-
-export function addLogEntry(uid: string, projectId: string, entry: DogLogEntry): Promise<void> {
-  return changeLog(uid, projectId, (log) => {
-    if (log.length >= MAX_LOG_ENTRIES) throw new AppError('VALIDATION_ERROR', copy.dog.entryLimit);
-    return [...log, entry];
-  });
-}
-
-export function deleteLogEntry(uid: string, projectId: string, entryId: string): Promise<void> {
-  return changeLog(uid, projectId, (log) => log.filter((entry) => entry.id !== entryId));
 }
 
 export async function getProject(uid: string, projectId: string) {
   const snapshot = await getDoc(projectDoc(uid, projectId));
   if (!snapshot.exists()) return null;
-  const data = snapshot.data();
-  return { id: snapshot.id, name: String(data.name ?? ''), dog: mapDog(data.dog) };
+  return { id: snapshot.id, name: String(snapshot.data().name ?? '') };
 }
 
-export async function listProjects(
-  uid: string,
-): Promise<{ id: string; name: string; dog: DogProfile | null; updatedAt: Date | null }[]> {
+export async function listProjects(uid: string): Promise<{ id: string; name: string; updatedAt: Date | null }[]> {
   const snapshot = await getDocs(query(projectsCol(uid), orderBy('createdAt', 'desc'), limit(MAX_PROJECTS)));
   return snapshot.docs.map((item) => {
     const data = item.data();
-    return { id: item.id, name: String(data.name ?? ''), dog: mapDog(data.dog), updatedAt: toDate(data.updatedAt) };
+    return { id: item.id, name: String(data.name ?? ''), updatedAt: toDate(data.updatedAt) };
   });
 }
 
