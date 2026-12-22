@@ -1,5 +1,5 @@
 import { addDays, addMonths, isValidDateString, isValidTimeString } from '@/lib/dates';
-import type { CalendarSync, Subtask, Task, TaskInput, TaskPriority, TaskRepeat } from '@/types/domain';
+import type { Subtask, Task, TaskInput, TaskPriority, TaskRepeat } from '@/types/domain';
 
 export const MAX_SUBTASKS = 30;
 export const AI_MIN_SUBTASKS = 3;
@@ -20,10 +20,6 @@ export function isTaskRepeat(value: unknown): value is TaskRepeat {
 
 export function isTaskPriority(value: unknown): value is TaskPriority {
   return value === 'high' || value === 'medium' || value === 'low';
-}
-
-export function defaultCalendarSync(): CalendarSync {
-  return { enabled: false, eventId: null, calendarId: null, syncStatus: 'none', lastSyncedAt: null };
 }
 
 export function sortSubtasks(subtasks: Subtask[]): Subtask[] {
@@ -259,7 +255,6 @@ export function taskToNewFields(input: TaskInput): {
   subtasks: Subtask[];
   status: Task['status'];
   completedAt: null;
-  calendar: CalendarSync;
   repeat: TaskRepeat | null;
 } {
   const error = validateTaskInput(input);
@@ -274,7 +269,6 @@ export function taskToNewFields(input: TaskInput): {
     subtasks: [],
     status: 'todo',
     completedAt: null,
-    calendar: defaultCalendarSync(),
     repeat: input.dueDate ? (input.repeat ?? null) : null,
   };
 }

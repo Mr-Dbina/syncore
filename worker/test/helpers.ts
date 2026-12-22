@@ -32,7 +32,6 @@ export function makeEnv(overrides: Partial<Env> = {}, kvOptions: { failGet?: boo
     SYNCORE_KV: kv,
     GROQ_MODEL: 'openai/gpt-oss-20b',
     AI_DAILY_LIMIT: '20',
-    CONNECT_HOURLY_LIMIT: '10',
     GROQ_API_KEY: 'test-groq-key',
     FIREBASE_PROJECT_ID: PROJECT_ID,
     ...overrides,

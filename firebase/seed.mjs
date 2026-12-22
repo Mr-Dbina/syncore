@@ -58,14 +58,6 @@ function sub(n, title, priority, estimateMinutes, isDone = false) {
   return { id: subtaskId(n), title, priority, estimateMinutes, isDone };
 }
 
-const calendarOff = {
-  enabled: false,
-  eventId: null,
-  calendarId: null,
-  syncStatus: 'none',
-  lastSyncedAt: null,
-};
-
 const app = initializeApp({ projectId });
 const db = getFirestore(app);
 const uid = await ensureAuthUser();
@@ -75,8 +67,6 @@ const userRef = db.doc(`users/${uid}`);
 await userRef.set({
   displayName: 'Dev Tester',
   email,
-  calendarConnected: false,
-  calendarEmail: null,
   createdAt: now,
   updatedAt: now,
 });
@@ -109,7 +99,6 @@ const tasks = [
       sub(3, 'Summarize ecology chapter', 'medium', 20),
       sub(4, 'Skim chapter 6 key terms', 'low', 10),
     ],
-    calendar: calendarOff,
   },
   {
     id: 'task-overdue',
@@ -121,7 +110,6 @@ const tasks = [
     status: 'todo',
     completedAt: null,
     subtasks: [],
-    calendar: calendarOff,
   },
   {
     id: 'task-today-done',
@@ -133,7 +121,6 @@ const tasks = [
     status: 'done',
     completedAt: now,
     subtasks: [],
-    calendar: calendarOff,
   },
   {
     id: 'task-undated',
@@ -145,7 +132,6 @@ const tasks = [
     status: 'todo',
     completedAt: null,
     subtasks: [sub(5, 'Pick a destination', 'high', 15), sub(6, 'Compare travel times', 'medium', 20), sub(7, 'Book a place to stay', 'low', 10)],
-    calendar: calendarOff,
   },
   {
     id: 'task-tomorrow',
@@ -157,10 +143,9 @@ const tasks = [
     status: 'todo',
     completedAt: null,
     subtasks: [],
-    calendar: calendarOff,
   },
   {
-    id: 'task-synced-demo',
+    id: 'task-timed-demo',
     title: 'Call dentist',
     dueDate: localDate(2),
     dueTime: '10:00',
@@ -169,13 +154,6 @@ const tasks = [
     status: 'todo',
     completedAt: null,
     subtasks: [],
-    calendar: {
-      enabled: true,
-      eventId: 'evt_demo_00001',
-      calendarId: 'demo@group.calendar.google.com',
-      syncStatus: 'synced',
-      lastSyncedAt: now,
-    },
   },
 ];
 

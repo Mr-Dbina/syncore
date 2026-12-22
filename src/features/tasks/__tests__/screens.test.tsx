@@ -11,7 +11,6 @@ import TodayScreen from '@/app/(tabs)/today';
 import ProjectDetailScreen from '@/app/project/[id]';
 import AllTasksScreen from '@/app/tasks';
 import { ToastProvider } from '@/components/overlays';
-import { defaultCalendarSync } from '@/features/tasks/taskRules';
 import { copy, fmt } from '@/lib/copy';
 import { ThemeProvider } from '@/theme';
 import type { Task } from '@/types/domain';
@@ -55,10 +54,6 @@ const mockService = {
   listProjectStatuses: jest.fn(),
   toggleAllSubtasks: jest.fn(),
 };
-const mockEnableSync = jest.fn();
-jest.mock('@/features/calendar/calendarSyncService', () => ({
-  enableSync: (...args: unknown[]) => mockEnableSync(...args),
-}));
 jest.mock('@/features/tasks/taskService', () => ({
   MONTH_LIMIT: 300,
   listHome: (...args: unknown[]) => mockService.listHome(...args),
@@ -110,7 +105,6 @@ function makeTask(patch: Partial<Task> = {}): Task {
     subtasks: [],
     status: 'todo',
     completedAt: null,
-    calendar: defaultCalendarSync(),
     createdAt: new Date(2026, 0, seq),
     updatedAt: null,
     ...patch,

@@ -3,23 +3,16 @@ import * as FirebaseAuth from 'firebase/auth';
 import { Linking, Platform, TurboModuleRegistry } from 'react-native';
 
 import { copy } from '@/lib/copy';
-import { AppError } from '@/lib/errors';
 
 import { AuthProvider, useAuth } from '../AuthProvider';
-import { CALENDAR_SCOPE } from '../nativeGoogle';
 
 jest.mock('@/lib/config', () => ({ config: { workerUrl: 'http://worker.test', googleWebClientId: 'web-client' } }));
 jest.mock('@/lib/firebase', () => ({ auth: { currentUser: null } }));
 
-const mockProfile = { displayName: 'Alice', email: 'alice@gmail.com', calendarConnected: false, calendarEmail: null };
-const mockSetConnection = jest.fn(async (..._args: unknown[]) => {});
+const mockProfile = { displayName: 'Alice', email: 'alice@gmail.com' };
 jest.mock('../profileService', () => ({
   ensureUserProfile: jest.fn(async () => mockProfile),
-  setCalendarConnection: (...args: unknown[]) => mockSetConnection(...args),
 }));
-
-const mockConnect = jest.fn();
-jest.mock('../../calendar/calendarService', () => ({ connectNative: (...args: unknown[]) => mockConnect(...args) }));
 
 const mockGoogle = {
   hasPlayServices: jest.fn(async () => true),
@@ -43,10 +36,7 @@ jest.mock('firebase/auth', () => ({
 const signInWithCredential = FirebaseAuth.signInWithCredential as jest.Mock;
 
 const alice = { uid: 'alice', email: 'alice@gmail.com', displayName: 'Alice' };
-const picked = (serverAuthCode: string | null = 'one-time-code') => ({
-  type: 'success',
-  data: { idToken: 'id-token', serverAuthCode },
-});
+const picked = { type: 'success', data: { idToken: 'id-token' } };
 const getModule = TurboModuleRegistry.get.bind(TurboModuleRegistry);
 let openURL: jest.SpyInstance;
 let nativePresent = true;
@@ -73,8 +63,7 @@ beforeEach(() => {
       name === 'RNGoogleSignin' ? (nativePresent ? ({} as never) : null) : getModule(name),
     );
   openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-  mockGoogle.signIn.mockResolvedValue(picked());
-  mockConnect.mockResolvedValue({ connected: true, calendarEmail: 'alice@gmail.com' });
+  mockGoogle.signIn.mockResolvedValue(picked);
   signInWithCredential.mockImplementation(async () => {
     mockEmit(alice);
     return { user: alice };
@@ -83,31 +72,13 @@ beforeEach(() => {
 
 afterEach(() => jest.restoreAllMocks());
 
-it('signs in with the native picker and connects Calendar without opening a browser', async () => {
+it('signs in with the native picker without extra scopes or a browser', async () => {
   const { result, outcome } = await signIn();
   expect(outcome).toBe('resolved');
-  expect(mockGoogle.configure).toHaveBeenCalledWith({
-    webClientId: 'web-client',
-    scopes: [CALENDAR_SCOPE],
-    offlineAccess: true,
-  });
+  expect(mockGoogle.configure).toHaveBeenCalledWith({ webClientId: 'web-client' });
   expect(signInWithCredential).toHaveBeenCalledWith(expect.anything(), { token: 'id-token' });
   expect(openURL).not.toHaveBeenCalled();
-  expect(mockConnect).toHaveBeenCalledWith('one-time-code');
-  expect(mockSetConnection).toHaveBeenCalledWith('alice', true, 'alice@gmail.com');
   expect(result.current.status).toBe('signedIn');
-  expect(result.current.profile?.calendarConnected).toBe(true);
-});
-
-it('finishes sign-in before Calendar answers and stays signed in when Calendar fails', async () => {
-  let fail!: (error: Error) => void;
-  mockConnect.mockReturnValue(new Promise((_resolve, reject) => (fail = reject)));
-  const { result, outcome } = await signIn();
-  expect(outcome).toBe('resolved');
-  await act(async () => fail(new AppError('CALENDAR_RECONNECT_REQUIRED', 'x')));
-  expect(result.current.status).toBe('signedIn');
-  expect(result.current.profile?.calendarConnected).toBe(false);
-  expect(mockSetConnection).not.toHaveBeenCalled();
 });
 
 it('treats a dismissed picker as a quiet cancel', async () => {
@@ -137,5 +108,4 @@ it('uses the browser when the native module is missing (Expo Go)', async () => {
   expect(openURL).toHaveBeenCalledWith(url);
   expect(signInWithCredential).toHaveBeenCalledWith(expect.anything(), { token: 'bridge-token' });
   expect(mockGoogle.signIn).not.toHaveBeenCalled();
-  expect(mockConnect).not.toHaveBeenCalled();
 });

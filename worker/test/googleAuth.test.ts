@@ -25,7 +25,6 @@ function makeEnv(overrides: Partial<Env> = {}) {
     SYNCORE_KV: kv,
     GROQ_MODEL: 'openai/gpt-oss-20b',
     AI_DAILY_LIMIT: '20',
-    CONNECT_HOURLY_LIMIT: '10',
     GOOGLE_AUTH_CLIENT_ID: 'client-id',
     GOOGLE_AUTH_CLIENT_SECRET: 'client-secret',
     GOOGLE_AUTH_REDIRECT_URI: 'https://worker.example/oauth/google-auth/callback',

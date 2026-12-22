@@ -9,6 +9,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/components/overlays';
 import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
 import { BootScreen } from '@/features/auth/components/BootScreen';
+import { useReminders } from '@/features/notifications/useReminders';
 import { ProjectsProvider } from '@/features/projects/ProjectsProvider';
 import { ThemeProvider, useTheme } from '@/theme';
 
@@ -18,7 +19,8 @@ SplashScreen.preventAutoHideAsync().catch(() => {
 
 function RootNavigator() {
   const { colors, scheme, hydrated } = useTheme();
-  const { status, profileError, retryProfile, signOut } = useAuth();
+  const { user, status, profileError, retryProfile, signOut } = useAuth();
+  useReminders(status, user?.uid);
   const [bootBusy, setBootBusy] = useState(false);
 
   useEffect(() => {

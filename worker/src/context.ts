@@ -7,13 +7,8 @@ import { validationError } from './http';
 export interface Env extends GoogleAuthEnv {
   GROQ_MODEL: string;
   AI_DAILY_LIMIT: string;
-  CONNECT_HOURLY_LIMIT: string;
   GROQ_API_KEY?: string;
   FIREBASE_PROJECT_ID?: string;
-  TOKEN_ENCRYPTION_KEY?: string;
-  GOOGLE_CLIENT_ID?: string;
-  GOOGLE_CLIENT_SECRET?: string;
-  GOOGLE_REDIRECT_URI?: string;
 }
 
 export interface AppEnv {

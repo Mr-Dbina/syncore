@@ -3,7 +3,6 @@ import { useCallback, useRef, useState } from 'react';
 
 import { useToast } from '@/components/overlays';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { enableSync } from '@/features/calendar/calendarSyncService';
 import { copy, fmt } from '@/lib/copy';
 import { formatLongDate } from '@/lib/dates';
 import { toAppError, type AppError } from '@/lib/errors';
@@ -85,22 +84,14 @@ export function useFocusLoad<T>(load: (uid: string) => Promise<T>, deps: unknown
   };
 }
 
-// Announces the task a repeating one left behind and syncs it when the finished one was synced.
-// A Google failure never undoes the completion; the new task keeps its own Retry.
+// Announces the task a repeating one left behind.
 export function useNextTask() {
-  const { user } = useAuth();
   const toast = useToast();
   return useCallback(
-    async (finished: Task, created: Task) => {
+    (created: Task) => {
       if (created.dueDate) toast.show(fmt(copy.toast.nextTask, { date: formatLongDate(created.dueDate) }));
-      if (!user || !finished.calendar.enabled) return;
-      const failed = await enableSync(user.uid, created).then(
-        (result) => result.error !== null,
-        () => true,
-      );
-      if (failed) toast.show(copy.gcal.sync.nextFailed);
     },
-    [user, toast],
+    [toast],
   );
 }
 
@@ -121,7 +112,7 @@ export function useToggleTask(onChange: (task: Task) => void, onCreated: () => P
         onChange(saved);
         if (created) {
           void onCreated();
-          void announceNext(saved, created);
+          announceNext(created);
         }
       } catch {
         onChange(task);

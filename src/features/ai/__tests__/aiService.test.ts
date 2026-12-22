@@ -1,5 +1,4 @@
 import { AppError } from '@/lib/errors';
-import { defaultCalendarSync } from '@/features/tasks/taskRules';
 import type { Task } from '@/types/domain';
 
 import { generateBreakdown, generateQuestions } from '../aiService';
@@ -26,7 +25,6 @@ const task: Task = {
   subtasks: [],
   status: 'todo',
   completedAt: null,
-  calendar: defaultCalendarSync(),
   createdAt: null,
   updatedAt: null,
 };

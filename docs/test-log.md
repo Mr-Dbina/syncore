@@ -106,26 +106,21 @@ Scan the QR code with Expo Go (Android). Sign in with an email/password account.
 | 13 | Airplane mode off, Try again, answer to Q5, airplane mode on, Build | "Couldn't build your checklist."; Back to task shows no checklist | Pending | |
 | 14 | During "Building your checklist..." tap Close | Returns to task with no checklist | Pending | |
 
-### Gate 3 (Phase 7): Google Calendar and account deletion
+### Gate 3 (Phase 7): reminders and account deletion
 
-Use a throwaway email account for steps 12 to 14.
+Use a throwaway email account for steps 7 to 9.
 
 | # | Step | Expected | Result | Date / device |
 |---|---|---|---|---|
-| 1 | Settings | Google Calendar card shows "Not connected" and the one-way note | Pending | |
-| 2 | (OAuth) Connect Google Calendar > Connect with Google, approve in the browser, switch back | Sheet shows "Connected" and your email; Settings shows "Connected as ..." | Pending | |
-| 3 | (OAuth) Google Calendar app on the phone | A calendar named "Syncore" exists | Pending | |
-| 4 | Open a task with no due date | "Add to Google Calendar" switch is off and disabled; "Add a due date first." | Pending | |
-| 5 | (OAuth) Task with a due date and no time: turn the switch on | "Updating Google Calendar..." then "Synced to Google Calendar..."; all-day event on that date in the Syncore calendar | Pending | |
-| 6 | (OAuth) Edit that task: rename it and set a time | Same event (not a new one) shows the new title at that time, 30 minutes long | Pending | |
-| 7 | (OAuth) Tick a checklist step and change priority | Event does not change | Pending | |
-| 8 | (OAuth) Turn airplane mode on, rename the task, Save | Toast "Saved, but Google Calendar didn't update. Retry sync."; task keeps the new name | Pending | |
-| 9 | (OAuth) Airplane mode off, tap Retry sync | "Synced..."; event shows the new name | Pending | |
-| 10 | (OAuth) Turn the switch off | Event is removed from Google Calendar | Pending | |
-| 11 | (OAuth) Sync another task, then delete the task | Task and its event are both gone | Pending | |
-| 12 | Settings > Delete account > Delete everything (signed in more than 5 minutes ago) | "Confirm it's you" asks for the password; Cancel deletes nothing | Pending | |
-| 13 | Delete everything, enter the password, Continue | Four steps tick in order; "Account deleted." toast; Sign in screen | Pending | |
-| 14 | Try to sign in with the deleted account | "Email or password is incorrect." | Pending | |
+| 1 | Settings > Notifications, turn on Task reminders | Android asks for permission; status text says reminders are on | Pending | |
+| 2 | Send test notification | "Syncore reminders work" appears | Pending | |
+| 3 | Allow exact times (if shown), then a task due in 3 minutes; lock the phone | Notification at that minute; tapping it opens the task | Pending | |
+| 4 | Move another task's time later, then tick a third one before it is due | Only the new time fires; the ticked task stays silent | Pending | |
+| 5 | Delete a task before its due time | No notification | Pending | |
+| 6 | Turn Task reminders off with a task due soon | No notification | Pending | |
+| 7 | Settings > Delete account > Delete everything (signed in more than 5 minutes ago) | "Confirm it's you" asks for the password; Cancel deletes nothing | Pending | |
+| 8 | Delete everything, enter the password, Continue | Three steps tick in order; "Account deleted." toast; Sign in screen | Pending | |
+| 9 | Try to sign in with the deleted account | "Email or password is incorrect." | Pending | |
 
 ### Gate 4 (Phase 8): accessibility, layout, and failure polish
 
@@ -136,11 +131,11 @@ Use a throwaway email account for steps 12 to 14.
 | 3 | TalkBack on a task checklist | Move up/down buttons read the step name; edge buttons read "Can't move higher/lower" | Pending | |
 | 4 | Turn TalkBack off. Android Settings > Display > Font size to largest | Today, Task Detail, wizard, Settings: no text cut off; screens scroll | Pending | |
 | 5 | Same at largest font: open the Add task form and the keyboard | Save button and fields stay reachable above the keyboard | Pending | |
-| 6 | Font size back to default; Settings theme Dark | Wizard, offer sheet, sync row, delete account screen are readable | Pending | |
+| 6 | Font size back to default; Settings theme Dark | Wizard, offer sheet, delete account screen are readable | Pending | |
 | 7 | Airplane mode on: sign out, then sign in | "You're offline. Connect to the internet and try again." | Pending | |
 | 8 | Airplane mode on: Add task, Save, wait 10 s, then airplane mode off | Firestore holds the write while offline (button shows "Saving..."); it finishes once online. Exactly one task is created | Pending | |
-| 9 | Airplane mode on: Settings | Calendar card shows "Couldn't check Google Calendar right now." and keeps the last state | Pending | |
-| 10 | Airplane mode on: delete a synced task (OAuth) or Disconnect (OAuth) | Task stays; error says the Google event couldn't be removed / "Couldn't disconnect. Try again." | Pending | |
+| 9 | Airplane mode on: a scheduled reminder comes due | Notification still appears | Pending | |
+| 10 | Airplane mode on: open the Add task form, pick a date and time | Both pickers work offline | Pending | |
 | 11 | Airplane mode off; pull to refresh Today | Data loads; no stuck spinner | Pending | |
 | 12 | Turn the phone sideways, then open every tab once | Screen stays portrait; no crash, no red error screen | Pending | |
 

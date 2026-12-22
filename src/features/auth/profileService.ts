@@ -8,8 +8,6 @@ function mapProfile(data: Record<string, unknown>): UserProfile {
   return {
     displayName: typeof data.displayName === 'string' ? data.displayName : '',
     email: typeof data.email === 'string' ? data.email : '',
-    calendarConnected: data.calendarConnected === true,
-    calendarEmail: typeof data.calendarEmail === 'string' ? data.calendarEmail : null,
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
   };
@@ -36,8 +34,6 @@ export async function ensureUserProfile(
   const profile = {
     displayName: defaultDisplayName(input.displayName, input.email),
     email: input.email.trim().toLowerCase().slice(0, 254),
-    calendarConnected: false,
-    calendarEmail: null,
   };
   await setDoc(ref, { ...profile, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   return { ...profile, createdAt: null, updatedAt: null };
@@ -54,12 +50,4 @@ export async function updateDisplayName(uid: string, displayName: string): Promi
   const trimmed = displayName.trim();
   await updateDoc(userDoc(uid), { displayName: trimmed, updatedAt: serverTimestamp() });
   return trimmed;
-}
-
-export async function setCalendarConnection(uid: string, connected: boolean, email: string | null): Promise<void> {
-  await updateDoc(userDoc(uid), {
-    calendarConnected: connected,
-    calendarEmail: connected ? email : null,
-    updatedAt: serverTimestamp(),
-  });
 }

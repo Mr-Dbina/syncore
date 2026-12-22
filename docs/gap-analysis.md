@@ -101,3 +101,10 @@ Status as of commit `5833d17` plus this session's work. "Done" means code plus a
 | G-38 | Google returns a refresh token only on first consent. | `POST /v1/calendar/connect/native` keeps a stored connection that still works. If it is broken and Google sends no new refresh token, the route returns `409 CALENDAR_RECONNECT_REQUIRED`, and Settings shows Google users a Reconnect button. |
 | G-39 | Notes and Reminders chips on Home have no data type of their own. | Notes shows open tasks with notes. Reminders shows open tasks with a due time. Syncore still sends no notifications. |
 | G-40 | The Today progress card and the Overdue and Today sections are gone from Home. | Overdue tasks come first in the cards with a red Overdue label. The Schedule header shows the day's completed count, and its items keep the checkbox. |
+
+## 9. Removals and local reminders
+
+| # | Gap or question | Decision |
+|---|---|---|
+| G-41 | Dog projects (section 7) and Google Calendar sync are no longer wanted. | Both removed. G-34 to G-38 and the blueprint's Calendar sections are historical. Repeating tasks (G-33) and the dog artwork stay. Old `dog`, `calendar`, and `calendarConnected` fields in Firestore are ignored, not deleted. |
+| G-42 | What replaces Calendar reminders. | Local notifications on the phone for open tasks with a due date and time, using the task id as the notification id. No push token and no server. |

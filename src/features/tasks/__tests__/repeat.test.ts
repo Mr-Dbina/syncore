@@ -1,12 +1,21 @@
 import { addMonths } from '@/lib/dates';
 import type { Task } from '@/types/domain';
 
-import { defaultCalendarSync, nextOccurrence } from '../taskRules';
-import { saveChecklist, toggleAllSubtasks } from '../taskService';
+import { nextOccurrence } from '../taskRules';
+import { createTask, deleteTask, saveChecklist, toggleAllSubtasks, updateTask } from '../taskService';
+
+const mockSync = jest.fn();
+const mockCancel = jest.fn();
+jest.mock('@/features/notifications/reminders', () => ({
+  syncReminder: (...args: unknown[]) => mockSync(...args),
+  cancelReminder: (...args: unknown[]) => mockCancel(...args),
+}));
 
 const mockUpdateDoc = jest.fn();
 const mockTransaction = { get: jest.fn(), update: jest.fn(), set: jest.fn() };
 jest.mock('firebase/firestore', () => ({
+  addDoc: async () => ({ id: 'new' }),
+  deleteDoc: async () => {},
   doc: () => ({ id: 'next' }),
   serverTimestamp: () => 'SERVER_TS',
   updateDoc: (...args: unknown[]) => mockUpdateDoc(...args),
@@ -29,7 +38,6 @@ function task(patch: Partial<Task> = {}): Task {
     subtasks: [{ id: 's1', title: 'Buy tablet', priority: 'high', estimateMinutes: 5, isDone: false }],
     status: 'todo',
     completedAt: null,
-    calendar: { ...defaultCalendarSync(), enabled: true, eventId: 'e1' },
     repeat: 'quarterly',
     createdAt: null,
     updatedAt: null,
@@ -49,7 +57,7 @@ it('clamps month ends, including leap years', () => {
   expect(addMonths('2026-12-15', 1)).toBe('2027-01-15');
 });
 
-it('builds the next task from the finish date with a fresh checklist and no calendar event', () => {
+it('builds the next task from the finish date with a fresh checklist', () => {
   const next = nextOccurrence(task(), '2026-12-22');
   expect(next).toMatchObject({
     title: 'Deworm',
@@ -59,7 +67,6 @@ it('builds the next task from the finish date with a fresh checklist and no cale
     status: 'todo',
   });
   expect(next?.subtasks[0].isDone).toBe(false);
-  expect(next?.calendar).toEqual(defaultCalendarSync());
   expect(nextOccurrence(task({ repeat: 'weekly' }), '2026-12-28')?.dueDate).toBe('2027-01-04');
   expect(nextOccurrence(task({ repeat: null }), '2026-12-22')).toBeNull();
 });
@@ -83,6 +90,26 @@ it.each([
   expect(result.task.repeat).toBeNull();
   expect(result.created).toMatchObject({ id: 'next', dueDate: '2027-02-28' });
   expect(mockUpdateDoc).not.toHaveBeenCalled();
+  // The finished task loses its reminder and the next one gets its own.
+  expect(mockSync.mock.calls.map(([item]) => [item.id, item.status])).toEqual([
+    ['t1', 'done'],
+    ['next', 'todo'],
+  ]);
+});
+
+it('updates the reminder on create, edit, completion, and delete, but not when the save fails', async () => {
+  await createTask('alice', { title: 'New', dueDate: '2026-12-24', dueTime: '09:00' });
+  expect(mockSync).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'new', dueTime: '09:00' }));
+  await updateTask('alice', task({ dueTime: '10:00' }));
+  expect(mockSync).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', dueTime: '10:00' }));
+  await toggleAllSubtasks('alice', task({ repeat: null }), NOW);
+  expect(mockSync).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', status: 'done' }));
+  await deleteTask('alice', 't1');
+  expect(mockCancel).toHaveBeenCalledWith('t1');
+  mockSync.mockClear();
+  mockUpdateDoc.mockRejectedValueOnce(new Error('offline'));
+  await expect(updateTask('alice', task())).rejects.toThrow('offline');
+  expect(mockSync).not.toHaveBeenCalled();
 });
 
 it('never creates a second task from a stale screen or a retry', async () => {

@@ -85,18 +85,12 @@ export function monthRange(year: number, monthIndex: number): { firstDay: string
   return { firstDay: toLocalDateString(first), lastDay: toLocalDateString(last) };
 }
 
-export function buildTimedEventRange(
-  dueDate: string,
-  dueTime: string,
-  durationMinutes = 30,
-): { start: Date; end: Date } {
-  if (!isValidDateString(dueDate)) throw new Error(`Invalid local date: ${dueDate}`);
+export function dueDateTime(dueDate: string, dueTime: string): Date {
   if (!isValidTimeString(dueTime)) throw new Error(`Invalid local time: ${dueTime}`);
   const [hour, minute] = dueTime.split(':').map(Number);
-  const start = parseLocalDate(dueDate);
-  start.setHours(hour, minute, 0, 0);
-  const end = new Date(start.getTime() + durationMinutes * 60_000);
-  return { start, end };
+  const date = parseLocalDate(dueDate);
+  date.setHours(hour, minute, 0, 0);
+  return date;
 }
 
 export function isOverdue(task: Pick<Task, 'dueDate' | 'status'>, today: string = todayLocalDate()): boolean {

@@ -6,15 +6,6 @@ import { AppError } from '@/lib/errors';
 
 import { cancelled, getGoogleIdToken, POLL_LIMIT_MS, unavailable, withDeadline } from './googleBridge';
 
-// Must match CALENDAR_ACCESS_SCOPE in the Worker.
-export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
-
-export interface GoogleTokens {
-  idToken: string;
-  // One-time code the Worker trades for Calendar access. Null when signing in through the browser.
-  serverAuthCode: string | null;
-}
-
 // The package throws on import where its native module is missing (Expo Go), so look for the module first.
 function loadNative() {
   if (Platform.OS !== 'android' || !config.googleWebClientId || !TurboModuleRegistry.get('RNGoogleSignin')) return null;
@@ -32,16 +23,13 @@ function nativeError(error: unknown): AppError {
 }
 
 // Android builds show Google's in-app account picker; everything else uses the browser bridge.
-export async function getGoogleTokens(signal: AbortSignal, withCalendar: boolean): Promise<GoogleTokens> {
+export async function getIdToken(signal: AbortSignal): Promise<string> {
   const native = loadNative();
-  if (!native) return { idToken: await getGoogleIdToken(signal), serverAuthCode: null };
+  if (!native) return getGoogleIdToken(signal);
   const { GoogleSignin } = native;
   const pick = async () => {
     await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-    GoogleSignin.configure({
-      webClientId: config.googleWebClientId,
-      ...(withCalendar ? { scopes: [CALENDAR_SCOPE], offlineAccess: true } : {}),
-    });
+    GoogleSignin.configure({ webClientId: config.googleWebClientId });
     // Without this, Google silently reuses the last account instead of showing the picker.
     await GoogleSignin.signOut().catch(() => null);
     if (signal.aborted) throw cancelled();
@@ -51,7 +39,7 @@ export async function getGoogleTokens(signal: AbortSignal, withCalendar: boolean
     const result = await withDeadline(pick(), POLL_LIMIT_MS, signal);
     if (result.type === 'cancelled') throw cancelled();
     if (!result.data.idToken) throw unavailable();
-    return { idToken: result.data.idToken, serverAuthCode: result.data.serverAuthCode };
+    return result.data.idToken;
   } catch (error) {
     throw nativeError(error);
   }

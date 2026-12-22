@@ -4,10 +4,8 @@ import { deleteDoc, getDocs, limit, query, writeBatch, type CollectionReference 
 import { db } from '@/lib/firebase';
 import { projectsCol, tasksCol, userDoc } from '@/lib/paths';
 
-import { disconnectCalendar } from '../calendar/calendarService';
-
-export type DeleteStep = 'google' | 'firestore' | 'profile' | 'auth';
-export const DELETE_STEPS: DeleteStep[] = ['google', 'firestore', 'profile', 'auth'];
+export type DeleteStep = 'firestore' | 'profile' | 'auth';
+export const DELETE_STEPS: DeleteStep[] = ['firestore', 'profile', 'auth'];
 
 const CHUNK = 400;
 const RECENT_LOGIN_MS = 5 * 60 * 1000;
@@ -33,12 +31,9 @@ async function deleteAll(col: CollectionReference): Promise<void> {
   }
 }
 
-// FLOW-8 order is mandatory: Worker cleanup -> tasks -> projects -> profile -> Auth user. Each step is idempotent.
+// FLOW-8 order is mandatory: tasks -> projects -> profile -> Auth user. Each step is idempotent.
 export async function runDeleteStep(step: DeleteStep, user: User): Promise<void> {
   switch (step) {
-    case 'google':
-      await disconnectCalendar(true);
-      return;
     case 'firestore':
       await deleteAll(tasksCol(user.uid));
       await deleteAll(projectsCol(user.uid));

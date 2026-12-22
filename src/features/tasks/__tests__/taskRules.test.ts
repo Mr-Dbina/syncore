@@ -3,7 +3,6 @@ import type { Subtask, Task } from '@/types/domain';
 import {
   addSubtask,
   changeSubtaskPriority,
-  defaultCalendarSync,
   deleteSubtask,
   editSubtask,
   moveSubtask,
@@ -35,7 +34,6 @@ function baseTask(overrides: Partial<Task> = {}): Task {
     subtasks: [],
     status: 'todo',
     completedAt: null,
-    calendar: defaultCalendarSync(),
     createdAt: new Date('2026-12-20T08:00:00Z'),
     updatedAt: new Date('2026-12-20T08:00:00Z'),
     ...overrides,

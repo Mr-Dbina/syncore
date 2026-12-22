@@ -8,9 +8,11 @@ import { BottomSheet, useToast } from '@/components/overlays';
 import { AppButton, AppText, Card, ScreenHeader, SegmentedControl, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { updateDisplayName, validateDisplayName } from '@/features/auth/profileService';
-import { CalendarSettingsCard } from '@/features/calendar/CalendarSettingsCard';
 import { clearSampleData, loadSampleData } from '@/features/dev/sampleData';
+import { NotificationsCard } from '@/features/notifications/NotificationsCard';
+import { restoreReminders } from '@/features/notifications/reminders';
 import { useProjects } from '@/features/projects/ProjectsProvider';
+import { listUpcoming } from '@/features/tasks/taskService';
 import { copy, copyText, fmt } from '@/lib/copy';
 import { toAppError } from '@/lib/errors';
 import { spacing, useTheme, type ThemePreference } from '@/theme';
@@ -77,6 +79,7 @@ export default function SettingsScreen() {
       if (kind === 'load') await loadSampleData(user.uid);
       else await clearSampleData(user.uid);
       await reload().catch(() => []);
+      void restoreReminders(() => listUpcoming(user.uid));
       toast.show(kind === 'load' ? copy.settings.dev.loaded : copy.settings.dev.cleared);
     } catch {
       toast.show(copy.settings.dev.failed);
@@ -133,9 +136,9 @@ export default function SettingsScreen() {
         </Card>
 
         <AppText variant="label" muted accessibilityRole="header">
-          {copy.gcal.settingsTitle}
+          {copy.settings.notifications.title}
         </AppText>
-        <CalendarSettingsCard />
+        <NotificationsCard />
 
         <AppText variant="label" muted accessibilityRole="header">
           {copy.settings.account}

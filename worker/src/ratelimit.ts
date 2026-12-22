@@ -46,17 +46,9 @@ export function utcDay(now: number): string {
   return new Date(now).toISOString().slice(0, 10);
 }
 
-export function utcHour(now: number): string {
-  return new Date(now).toISOString().slice(0, 13).replace('T', '-');
-}
-
 export function nextUtcMidnight(now: number): number {
   const date = new Date(now);
   return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() + 1);
-}
-
-export function nextUtcHour(now: number): number {
-  return Math.floor(now / 3_600_000) * 3_600_000 + 3_600_000;
 }
 
 export function parseLimit(value: string | undefined, fallback: number): number {
@@ -64,6 +56,6 @@ export function parseLimit(value: string | undefined, fallback: number): number 
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-export function limitError(code: 'AI_DAILY_LIMIT_REACHED' | 'RATE_LIMITED', message: string, retryAfter: number) {
+export function limitError(code: 'AI_DAILY_LIMIT_REACHED', message: string, retryAfter: number) {
   return new ApiError(429, code, message, { headers: { 'Retry-After': String(retryAfter) } });
 }

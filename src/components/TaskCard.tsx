@@ -41,15 +41,6 @@ export function TaskCard({
     due: overdue ? `${copy.tasks.overdueMarker}, ${dueText}` : dueText,
     status: copy.task.status[task.status],
   });
-  const syncIcon =
-    task.calendar.enabled && task.calendar.syncStatus === 'synced'
-      ? { name: 'cloud-done-outline' as const, color: colors.success }
-      : task.calendar.enabled && task.calendar.syncStatus === 'pending'
-        ? { name: 'cloud-upload-outline' as const, color: colors.warning }
-        : task.calendar.enabled && task.calendar.syncStatus === 'error'
-          ? { name: 'cloud-offline-outline' as const, color: colors.danger }
-          : null;
-
   return (
     <View
       style={[styles.card, { backgroundColor: done ? colors.surface2 : colors.surface, borderColor: colors.border }]}
@@ -104,7 +95,6 @@ export function TaskCard({
                 </AppText>
               </View>
             ) : null}
-            {syncIcon ? <Ionicons name={syncIcon.name} size={16} color={syncIcon.color} /> : null}
           </View>
         </View>
         <Ionicons name="chevron-forward" size={20} color={colors.textMuted} />

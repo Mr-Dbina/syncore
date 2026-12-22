@@ -15,6 +15,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'com.nickhos.syncore',
+    // Lets reminders fire on the minute on Android 12+; without the grant they fall back to approximate times.
+    permissions: ['android.permission.SCHEDULE_EXACT_ALARM'],
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#6E533F',
@@ -29,6 +31,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         image: './assets/splash-icon.png',
         imageWidth: 200,
       },
+    ],
+    [
+      'expo-notifications',
+      { icon: './assets/notification-icon.png', color: '#A85A24', enableRemoteNotifications: false },
     ],
   ],
   extra: {

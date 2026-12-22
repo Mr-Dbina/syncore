@@ -6,7 +6,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import DeleteAccountScreen from '@/app/delete-account';
 import { ToastProvider } from '@/components/overlays';
 import { copy } from '@/lib/copy';
-import { AppError } from '@/lib/errors';
 import { ThemeProvider } from '@/theme';
 
 import { needsReauth, runDeleteStep } from '../accountService';
@@ -49,14 +48,6 @@ jest.mock('@/lib/paths', () => ({
   projectsCol: () => 'projects',
   userDoc: () => 'user',
 }));
-const mockDisconnect = jest.fn();
-jest.mock('@/features/calendar/calendarService', () => ({
-  disconnectCalendar: (deleteCalendar: boolean) => {
-    mockLog.push(`disconnect:${deleteCalendar}`);
-    return mockDisconnect(deleteCalendar);
-  },
-}));
-
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
@@ -103,7 +94,6 @@ beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'] });
   jest.setSystemTime(new Date(RECENT.getTime() + 60_000));
   mockUser = makeUser(RECENT);
-  mockDisconnect.mockResolvedValue({ connected: false, calendarDeleted: true });
   mockFs.getDocs.mockImplementation(async (col: string) => docs(col, col === 'tasks' ? 2 : 1));
   mockFs.commit.mockResolvedValue(undefined);
   mockFs.deleteDoc.mockResolvedValue(undefined);
@@ -137,12 +127,11 @@ describe('TEST-15 account deletion service', () => {
 });
 
 describe('TEST-15 Delete Account screen (SCR-17)', () => {
-  it('runs Google cleanup, Firestore, profile, then the Auth user, in order', async () => {
+  it('runs Firestore, profile, then the Auth user, in order', async () => {
     await render(<DeleteAccountScreen />, { wrapper: Providers });
     await fireEvent.press(screen.getByRole('button', { name: copy.deleteAccount.confirm }));
     await waitFor(() => expect(mockLog).toContain('deleteUser'));
     expect(mockLog).toEqual([
-      'disconnect:true',
       'getDocs:tasks',
       'batchDelete:tasks/0',
       'batchDelete:tasks/1',
@@ -183,16 +172,6 @@ describe('TEST-15 Delete Account screen (SCR-17)', () => {
     await fireEvent.press(screen.getByRole('button', { name: copy.deleteAccount.confirm }));
     await fireEvent.press(screen.getByRole('button', { name: copy.deleteAccount.reauth.google }));
     expect(mockReauth).toHaveBeenCalledWith(undefined);
-  });
-
-  it('stops before deleting data when Google cleanup fails, then retries', async () => {
-    mockDisconnect.mockRejectedValueOnce(new AppError('CALENDAR_UPSTREAM_ERROR', 'x', true));
-    await render(<DeleteAccountScreen />, { wrapper: Providers });
-    await fireEvent.press(screen.getByRole('button', { name: copy.deleteAccount.confirm }));
-    expect(await screen.findByText(copy.deleteAccount.googleFailed)).toBeTruthy();
-    expect(mockLog).toEqual(['disconnect:true']);
-    await fireEvent.press(screen.getByRole('button', { name: copy.action.tryAgain }));
-    await waitFor(() => expect(mockLog).toContain('deleteUser'));
   });
 
   it('stops before the Auth user when Firestore deletion fails', async () => {

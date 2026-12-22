@@ -17,11 +17,9 @@ import { AppError, toAppError } from '@/lib/errors';
 import { auth } from '@/lib/firebase';
 import type { UserProfile } from '@/types/domain';
 
-import { connectNative } from '../calendar/calendarService';
-
 import { withDeadline } from './googleBridge';
-import { getGoogleTokens } from './nativeGoogle';
-import { ensureUserProfile, setCalendarConnection } from './profileService';
+import { getIdToken } from './nativeGoogle';
+import { ensureUserProfile } from './profileService';
 import { normalizeEmail } from './validation';
 
 export type AuthStatus = 'bootstrapping' | 'signedOut' | 'signedIn';
@@ -237,29 +235,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // Runs after sign-in without holding it up. On failure Settings shows the real state and offers Reconnect.
-  const connectCalendar = useCallback(
-    async (firebaseUser: User, serverAuthCode: string): Promise<void> => {
-      try {
-        const { calendarEmail } = await connectNative(serverAuthCode);
-        // A new account's profile document must exist before it can be updated.
-        await ensureProfile(firebaseUser);
-        await setCalendarConnection(firebaseUser.uid, true, calendarEmail);
-        if (activeUidRef.current !== firebaseUser.uid) return;
-        setProfile((current) => current && { ...current, calendarConnected: true, calendarEmail });
-      } catch {
-        // Calendar is optional: the user stays signed in.
-      }
-    },
-    [ensureProfile],
-  );
-
   const signInGoogle = useCallback(async (): Promise<void> => {
     cancelGoogle();
     const controller = new AbortController();
     googleAbortRef.current = controller;
     try {
-      const { idToken, serverAuthCode } = await getGoogleTokens(controller.signal, true);
+      const idToken = await getIdToken(controller.signal);
       const signIn = signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
       signIn
         .then(async ({ user: late }) => {
@@ -269,14 +250,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .catch(() => {
           // The awaited call below reports sign-in failures.
         });
-      const { user: signedIn } = await withDeadline(signIn, FIREBASE_TIMEOUT_MS, controller.signal);
-      if (serverAuthCode) void connectCalendar(signedIn, serverAuthCode);
+      await withDeadline(signIn, FIREBASE_TIMEOUT_MS, controller.signal);
     } catch (error) {
       const mapped = toAppError(error);
       if (mapped.code === 'GOOGLE_CANCELLED') return;
       throw mapped;
     }
-  }, [cancelGoogle, connectCalendar]);
+  }, [cancelGoogle]);
 
   const reauthenticate = useCallback(
     async (password?: string): Promise<boolean> => {
@@ -290,7 +270,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email ?? '', password));
           return true;
         }
-        const { idToken } = await getGoogleTokens(controller.signal, false);
+        const idToken = await getIdToken(controller.signal);
         const credential = GoogleAuthProvider.credential(idToken);
         await withDeadline(reauthenticateWithCredential(current, credential), FIREBASE_TIMEOUT_MS, controller.signal);
         return true;

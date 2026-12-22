@@ -23,8 +23,6 @@ import {
   TextField,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { deleteTaskWithEvent } from '@/features/calendar/calendarSyncService';
-import { SyncCard } from '@/features/calendar/SyncCard';
 import { projectTint } from '@/features/projects/projectTint';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { useFocusLoad, useNextTask } from '@/features/tasks/hooks';
@@ -42,10 +40,9 @@ import {
   toggleSubtask,
   validateSubtaskInput,
 } from '@/features/tasks/taskRules';
-import { getTask, newSubtaskId, saveChecklist } from '@/features/tasks/taskService';
+import { deleteTask, getTask, newSubtaskId, saveChecklist } from '@/features/tasks/taskService';
 import { copy, copyText, fmt } from '@/lib/copy';
 import { formatDueDate, formatDueTime, isOverdue } from '@/lib/dates';
-import { toAppError } from '@/lib/errors';
 import { radius, spacing, useTheme } from '@/theme';
 import type { Subtask, Task, TaskPriority } from '@/types/domain';
 
@@ -98,7 +95,7 @@ export default function TaskDetailScreen() {
       const { task: saved, created } = await saveChecklist(user.uid, next);
       if (created) {
         loaded.setData(() => saved);
-        void announceNext(saved, created);
+        announceNext(created);
       }
       onDone?.();
       return true;
@@ -200,13 +197,12 @@ export default function TaskDetailScreen() {
     setDeleting(true);
     setDeleteError(null);
     try {
-      await deleteTaskWithEvent(user.uid, task);
+      await deleteTask(user.uid, task.id);
       setConfirmDelete(false);
       toast.show(copy.toast.taskDeleted);
       router.back();
-    } catch (caught) {
-      const code = toAppError(caught).code;
-      setDeleteError(code.startsWith('CALENDAR_') ? copy.gcal.sync.deleteFailed : copy.task.deleteFailed);
+    } catch {
+      setDeleteError(copy.task.deleteFailed);
       setDeleting(false);
     }
   };
@@ -401,7 +397,6 @@ export default function TaskDetailScreen() {
             {copy.task.detail.subtaskLimit}
           </AppText>
         ) : null}
-        <SyncCard task={task} onChange={(next) => loaded.setData(() => next)} />
         <AppButton
           label={copy.task.deleteAction}
           variant="ghost"

@@ -12,7 +12,7 @@ Last updated: 2026-12-22. Tick each box when done. Do not enable billing anywher
   npx wrangler secret put GOOGLE_AUTH_CLIENT_SECRET
   npx wrangler secret list
   ```
-  Expected list: `FIREBASE_PROJECT_ID`, `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URI`, `GOOGLE_REDIRECT_URI`, `GROQ_API_KEY`, `TOKEN_ENCRYPTION_KEY`.
+  Expected list: `FIREBASE_PROJECT_ID`, `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URI`, `GROQ_API_KEY`. `GOOGLE_REDIRECT_URI` and `TOKEN_ENCRYPTION_KEY` may remain from the removed Calendar sync; they are unused.
 - [ ] Dog illustration saved to `assets/source/dog-icon.png` (square PNG, 1024 px or larger). Then ask for the icon set to be regenerated.
 
 ## 2. Phone gates (`docs/test-log.md`)
@@ -20,7 +20,7 @@ Last updated: 2026-12-22. Tick each box when done. Do not enable billing anywher
 - [ ] Start Metro: `npx expo start -c --lan`, open in Expo Go.
 - [ ] Gate 1 (task core UI), 14 checks.
 - [ ] Gate 2 (AI breakdown), 14 checks, with three timings (target median 60 s or less).
-- [ ] Gate 3 (Google Calendar and account deletion), 14 checks. (OAuth) steps after section 1.
+- [ ] Gate 3 (reminders and account deletion), 9 checks.
 - [ ] Gate 4 (accessibility, layout, offline), 12 checks.
 - [ ] TEST-1 and TEST-2 auth checks.
 
@@ -34,7 +34,7 @@ Last updated: 2026-12-22. Tick each box when done. Do not enable billing anywher
 
 ## 4. Production smoke (fresh throwaway account, on the phone)
 
-Register > Google sign-in (OAuth) > create a task and decline AI > create a task and finish the 5-question breakdown > tick and edit the checklist > projects > calendar > connect Google Calendar (OAuth) > sync create, update, delete > disconnect > delete account. Confirm the "Syncore" Google calendar is gone and sign-in fails afterwards.
+Register > Google sign-in (OAuth) > create a task and decline AI > create a task and finish the 5-question breakdown > tick and edit the checklist > projects > calendar > get a reminder at a task's due time > delete account. Confirm sign-in fails afterwards.
 
 ## 5. Release
 

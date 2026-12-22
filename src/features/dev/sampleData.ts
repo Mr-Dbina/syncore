@@ -1,6 +1,6 @@
 import { serverTimestamp, writeBatch } from 'firebase/firestore';
 
-import { defaultCalendarSync, deriveStatus, sortSubtasks } from '@/features/tasks/taskRules';
+import { deriveStatus, sortSubtasks } from '@/features/tasks/taskRules';
 import { addDays, todayLocalDate } from '@/lib/dates';
 import { db } from '@/lib/firebase';
 import { projectDoc, taskDoc } from '@/lib/paths';
@@ -140,7 +140,6 @@ export async function loadSampleData(uid: string, today: string = todayLocalDate
       subtasks,
       status,
       completedAt: status === 'done' ? now : null,
-      calendar: defaultCalendarSync(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });

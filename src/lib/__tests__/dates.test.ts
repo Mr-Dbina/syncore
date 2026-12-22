@@ -2,7 +2,7 @@ import type { Task } from '@/types/domain';
 
 import {
   addDays,
-  buildTimedEventRange,
+  dueDateTime,
   formatDueDate,
   formatDueTime,
   formatUpdated,
@@ -26,7 +26,6 @@ function task(overrides: Partial<Task>): Task {
     subtasks: [],
     status: 'todo',
     completedAt: null,
-    calendar: { enabled: false, eventId: null, calendarId: null, syncStatus: 'none', lastSyncedAt: null },
     createdAt: null,
     updatedAt: null,
     ...overrides,
@@ -59,15 +58,9 @@ describe('local date helpers', () => {
     expect(formatDueTime('23:30', 'en-US')).toMatch(/11:30/);
   });
 
-  it('builds a 30-minute timed event range in local time', () => {
-    const { start, end } = buildTimedEventRange('2026-12-21', '23:45');
-    expect(start.getFullYear()).toBe(2026);
-    expect(start.getMonth()).toBe(11);
-    expect(start.getDate()).toBe(21);
-    expect(start.getHours()).toBe(23);
-    expect(start.getMinutes()).toBe(45);
-    expect(end.getTime() - start.getTime()).toBe(30 * 60_000);
-    expect(() => buildTimedEventRange('2026-12-21', '24:00')).toThrow();
+  it('joins due date and time in local time', () => {
+    expect(dueDateTime('2026-12-21', '23:45')).toEqual(new Date(2026, 11, 21, 23, 45));
+    expect(() => dueDateTime('2026-12-21', '24:00')).toThrow();
   });
 
   it('detects overdue tasks but not done or undated ones', () => {

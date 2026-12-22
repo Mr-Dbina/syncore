@@ -21,20 +21,18 @@ import { spacing, useTheme } from '@/theme';
 type StepState = 'waiting' | 'running' | 'done' | 'failed';
 
 const FAILURE: Record<DeleteStep, string> = {
-  google: copy.deleteAccount.googleFailed,
   firestore: copy.deleteAccount.firestoreFailed,
   profile: copy.deleteAccount.firestoreFailed,
   auth: copy.deleteAccount.authFailed,
 };
 
 const initialSteps = (): Record<DeleteStep, StepState> => ({
-  google: 'waiting',
   firestore: 'waiting',
   profile: 'waiting',
   auth: 'waiting',
 });
 
-// SCR-17 / FLOW-8: re-auth first, then Google cleanup, Firestore, profile, and the Auth user, in that order.
+// SCR-17 / FLOW-8: re-auth first, then Firestore, profile, and the Auth user, in that order.
 export default function DeleteAccountScreen() {
   const router = useRouter();
   const toast = useToast();
@@ -48,7 +46,7 @@ export default function DeleteAccountScreen() {
   const [reauthError, setReauthError] = useState<string | null>(null);
   const [reauthBusy, setReauthBusy] = useState(false);
   const runningRef = useRef(false);
-  const started = steps.google !== 'waiting';
+  const started = steps.firestore !== 'waiting';
   // Cancel is allowed only before the sign-in account deletion starts.
   const canCancel = !running && steps.auth === 'waiting';
 
@@ -92,9 +90,9 @@ export default function DeleteAccountScreen() {
     if (needsReauth(user)) {
       setPassword('');
       setReauthError(null);
-      setReauthFrom('google');
+      setReauthFrom('firestore');
     } else {
-      void run('google');
+      void run('firestore');
     }
   };
 

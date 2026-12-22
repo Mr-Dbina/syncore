@@ -5,7 +5,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AiWizardScreen from '@/app/ai-wizard/[id]';
 import TaskDetailScreen from '@/app/task/[id]';
 import { ToastProvider } from '@/components/overlays';
-import { defaultCalendarSync } from '@/features/tasks/taskRules';
 import { copy, fmt } from '@/lib/copy';
 import { AppError } from '@/lib/errors';
 import { ThemeProvider } from '@/theme';
@@ -50,9 +49,6 @@ jest.mock('@/features/tasks/taskService', () => ({
   newSubtaskId: () => 'new-id',
 }));
 
-jest.mock('@/features/calendar/SyncCard', () => ({ SyncCard: () => null }));
-jest.mock('@/features/calendar/calendarSyncService', () => ({ deleteTaskWithEvent: jest.fn(), enableSync: jest.fn() }));
-
 const mockAi = { generateQuestions: jest.fn(), generateBreakdown: jest.fn() };
 jest.mock('@/features/ai/aiService', () => ({
   generateQuestions: (...args: unknown[]) => mockAi.generateQuestions(...args),
@@ -86,7 +82,6 @@ function makeTask(overrides: Partial<Task> = {}): Task {
     subtasks: [],
     status: 'todo',
     completedAt: null,
-    calendar: defaultCalendarSync(),
     createdAt: null,
     updatedAt: null,
     ...overrides,

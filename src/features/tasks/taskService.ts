@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   limit,
   orderBy,
   query,
@@ -14,6 +15,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 
+import { cancelReminder, syncReminder } from '@/features/notifications/reminders';
 import { todayLocalDate } from '@/lib/dates';
 import { AppError } from '@/lib/errors';
 import { db } from '@/lib/firebase';
@@ -54,16 +56,6 @@ export function mapTask(id: string, data: Record<string, unknown>): Task {
     subtasks: Array.isArray(data.subtasks) ? (data.subtasks as Subtask[]) : [],
     status: data.status === 'done' || data.status === 'in_progress' ? data.status : 'todo',
     completedAt: toDate(data.completedAt),
-    calendar:
-      data.calendar && typeof data.calendar === 'object'
-        ? {
-            enabled: (data.calendar as Task['calendar']).enabled === true,
-            eventId: (data.calendar as Task['calendar']).eventId ?? null,
-            calendarId: (data.calendar as Task['calendar']).calendarId ?? null,
-            syncStatus: (data.calendar as Task['calendar']).syncStatus ?? 'none',
-            lastSyncedAt: toDate((data.calendar as Task['calendar']).lastSyncedAt),
-          }
-        : { enabled: false, eventId: null, calendarId: null, syncStatus: 'none', lastSyncedAt: null },
     repeat: isTaskRepeat(data.repeat) ? data.repeat : null,
     createdAt: toDate(data.createdAt),
     updatedAt: toDate(data.updatedAt),
@@ -77,6 +69,7 @@ export async function createTask(uid: string, input: TaskInput): Promise<string>
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  void syncReminder({ ...fields, id: ref.id });
   return ref.id;
 }
 
@@ -96,6 +89,7 @@ export async function updateTask(uid: string, task: Task): Promise<void> {
     repeat: task.dueDate ? (task.repeat ?? null) : null,
     updatedAt: serverTimestamp(),
   });
+  void syncReminder(task);
 }
 
 export interface ChecklistResult {
@@ -117,10 +111,11 @@ async function writeChecklist(uid: string, next: Task, now: Date): Promise<Check
   const upcoming = next.status === 'done' ? nextOccurrence(next, todayLocalDate(now)) : null;
   if (!upcoming) {
     await updateDoc(ref, fields);
+    void syncReminder(next);
     return { task: next, created: null };
   }
   const nextRef = doc(tasksCol(uid));
-  return runTransaction(db, async (transaction) => {
+  const result = await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists()) throw new AppError('NOT_FOUND', "We couldn't find that.");
     const stillRepeats = isTaskRepeat(snapshot.data().repeat);
@@ -133,6 +128,9 @@ async function writeChecklist(uid: string, next: Task, now: Date): Promise<Check
       created: stillRepeats ? { ...upcoming, id: nextRef.id, createdAt: null, updatedAt: null } : null,
     };
   });
+  void syncReminder(result.task);
+  if (result.created) void syncReminder(result.created);
+  return result;
 }
 
 export async function setTaskDone(uid: string, task: Task, done: boolean, now: Date = new Date()): Promise<Task> {
@@ -250,7 +248,7 @@ export async function saveGeneratedSubtasks(
   now: Date = new Date(),
 ): Promise<Task> {
   const subtasks = normalizeAiSubtasks(items, makeId);
-  return runTransaction(db, async (transaction) => {
+  const saved = await runTransaction(db, async (transaction) => {
     const ref = taskDoc(uid, taskId);
     const snapshot = await transaction.get(ref);
     if (!snapshot.exists()) throw new AppError('NOT_FOUND', "We couldn't find that.");
@@ -265,10 +263,13 @@ export async function saveGeneratedSubtasks(
     });
     return { ...next, completedAt: null };
   });
+  void syncReminder(saved);
+  return saved;
 }
 
 export async function deleteTask(uid: string, taskId: string): Promise<void> {
   await deleteDoc(taskDoc(uid, taskId));
+  void cancelReminder(taskId);
 }
 
 async function run(uid: string, ...constraints: QueryConstraint[]): Promise<Task[]> {
@@ -287,6 +288,15 @@ export async function listMonth(uid: string, firstDay: string, lastDay: string):
     orderBy('dueDate', 'asc'),
     limit(MONTH_LIMIT),
   );
+}
+
+// Tasks that may still need a reminder. Reads the server only: an empty offline cache would clear every reminder.
+// shortcut: first 300 tasks from today on, page through the rest when someone plans more than that.
+export async function listUpcoming(uid: string): Promise<Task[]> {
+  const snapshot = await getDocsFromServer(
+    query(tasksCol(uid), where('dueDate', '>=', todayLocalDate()), orderBy('dueDate', 'asc'), limit(MONTH_LIMIT)),
+  );
+  return snapshot.docs.map((item) => mapTask(item.id, item.data()));
 }
 
 // Q-3 (and Q-7 with projectId): dated and undated queries in parallel; either failing fails the whole list.

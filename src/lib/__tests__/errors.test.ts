@@ -54,10 +54,6 @@ describe('toAppError', () => {
     'AI_BUSY',
     'AI_UNAVAILABLE',
     'RATE_LIMITED',
-    'CALENDAR_NOT_CONNECTED',
-    'CALENDAR_RECONNECT_REQUIRED',
-    'CALENDAR_UPSTREAM_ERROR',
-    'CALENDAR_NOT_CONFIGURED',
   ])('maps Worker code %s to plain copy', (code) => {
     const mapped = toAppError({ code, message: 'raw worker text' });
     expect(mapped.code).toBe(code);

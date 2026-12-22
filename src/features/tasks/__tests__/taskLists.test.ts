@@ -1,4 +1,3 @@
-import { defaultCalendarSync } from '../taskRules';
 import {
   buildMonthGrid,
   buildTimeline,
@@ -25,7 +24,6 @@ function makeTask(patch: Partial<Task> = {}): Task {
     subtasks: [],
     status: 'todo',
     completedAt: null,
-    calendar: defaultCalendarSync(),
     createdAt: new Date(2026, 0, seq),
     updatedAt: null,
     ...patch,

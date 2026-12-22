@@ -32,6 +32,8 @@ jest.mock('@/features/projects/ProjectsProvider', () => ({
   ProjectsProvider: ({ children }: { children: unknown }) => children,
 }));
 
+jest.mock('@/features/tasks/taskService', () => ({ listUpcoming: jest.fn(async () => []) }));
+
 jest.mock('@/components/TabBar', () => ({ TabBar: () => null }));
 
 // The real layouts and index, with stub screens behind them.

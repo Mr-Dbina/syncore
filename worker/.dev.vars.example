@@ -1,12 +1,7 @@
 # Copy to .dev.vars for local development. Never commit .dev.vars.
-# Values come from Groq, Google Cloud OAuth, and your own generated key.
+# Values come from Groq and Google Cloud OAuth.
 
 GROQ_API_KEY=
-# Optional: leave empty to reuse the GOOGLE_AUTH_* client for Calendar (add both redirect URIs to it).
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=
-TOKEN_ENCRYPTION_KEY=
 FIREBASE_PROJECT_ID=
 
 # Google sign-in bridge (Phase 3, ADR-1 / P3-6 fallback). Web OAuth client from Google Cloud.

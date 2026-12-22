@@ -17,8 +17,6 @@ const rules = readFileSync(join(here, '..', 'firestore.rules'), 'utf8');
 const project = {
   displayName: 'Alice',
   email: 'alice@example.com',
-  calendarConnected: false,
-  calendarEmail: null,
   createdAt: new Date(),
   updatedAt: new Date(),
 };
@@ -35,13 +33,6 @@ const aliceTask = {
   subtasks: [],
   status: 'todo',
   completedAt: null,
-  calendar: {
-    enabled: false,
-    eventId: null,
-    calendarId: null,
-    syncStatus: 'none',
-    lastSyncedAt: null,
-  },
   createdAt: new Date(),
   updatedAt: new Date(),
 };

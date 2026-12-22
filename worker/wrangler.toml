@@ -7,7 +7,6 @@ account_id = "4a3181cbac4184ea0870202019c09a02"
 [vars]
 GROQ_MODEL = "openai/gpt-oss-20b"
 AI_DAILY_LIMIT = "20"
-CONNECT_HOURLY_LIMIT = "10"
 
 [[kv_namespaces]]
 binding = "SYNCORE_KV"
