@@ -10,7 +10,7 @@ Target user: a student or working adult (13+) who plans personal work on a phone
 
 ## 2. Feature list and status
 
-Status as of commit `eb6f255` plus this session's work. "Done" means code plus automated tests; phone checks are tracked separately in `docs/test-log.md`.
+Status as of commit `5833d17` plus this session's work. "Done" means code plus automated tests; phone checks are tracked separately in `docs/test-log.md`.
 
 | Blueprint phase | Feature | Status |
 |---|---|---|
