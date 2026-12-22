@@ -1,4 +1,4 @@
-import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { BackHandler, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -189,6 +189,28 @@ describe('TEST-10 Home', () => {
     expect(screen.queryByText('Late report')).toBeNull();
     await user.type(screen.getByLabelText(copy.today.search), ' zzz');
     expect(screen.getByText(copy.today.empty.search)).toBeOnTheScreen();
+  });
+
+  // Space between the status bar and the tab bar on common Android phones, from 360 x 640 to 412 x 915.
+  it.each([
+    ['360 x 640, three-button navigation', 504],
+    ['360 x 640', 528],
+    ['360 x 800', 688],
+    ['412 x 915', 803],
+  ])('keeps the whole task card above the collapsed Schedule on %s', async (_phone, stage) => {
+    home([makeTask({ title: 'Report', dueDate: '2026-12-31', updatedAt: new Date(2026, 11, 30) })]);
+    await render(<TodayScreen />, { wrapper: Providers });
+    const card = await screen.findByRole('button', { name: /^Report, .*, Updated/ });
+    const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 360, height } } });
+    await fireEvent(screen.getByTestId('home-stage'), 'layout', layout(0, stage));
+    // Header, search, and chips end at 180; the section header and card add 156.
+    await fireEvent(screen.getByTestId('home-cards'), 'layout', layout(180, 156));
+    expect(StyleSheet.flatten(card.props.style).minHeight).toBe(112);
+    expect(sheetOffset()).toBeGreaterThanOrEqual(336);
+    expect(stage - sheetOffset()).toBeGreaterThanOrEqual(160);
+    // Larger text pushes the cards down, and the sheet follows while there is room.
+    await fireEvent(screen.getByTestId('home-cards'), 'layout', layout(190, stage - 160 - 12 - 190));
+    expect(sheetOffset()).toBe(stage - 160);
   });
 
   it('expands into the timeline from the dog handle and collapses on tap or hardware back', async () => {

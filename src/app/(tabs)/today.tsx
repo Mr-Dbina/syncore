@@ -42,6 +42,9 @@ const FILTERS = Object.keys(copy.today.filter) as Filter[];
 const DAYS_BACK = 2;
 const DAYS_SHOWN = 14;
 
+// Where the cards end at the default font size. Used until the real position is measured.
+const CARDS_BOTTOM = 336;
+
 const FILTER_TASKS: Record<Exclude<Filter, 'projects'>, (task: Task) => boolean> = {
   tasks: () => true,
   notes: (task) => task.notes.trim().length > 0,
@@ -103,6 +106,8 @@ export default function TodayScreen() {
   const { projects } = useProjects();
   const window = useWindowDimensions();
   const [height, setHeight] = useState(window.height);
+  const [cardsBottom, setCardsBottom] = useState(CARDS_BOTTOM);
+  const peek = schedulePeek(height, cardsBottom);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('tasks');
   const today = todayLocalDate();
@@ -136,7 +141,7 @@ export default function TodayScreen() {
   const now = new Date();
   const name = firstName(profile?.displayName);
   const greeting = copy.today.greeting[greetingKey(now)];
-  const dateLine = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(now);
+  const dateLine = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'long' }).format(now);
   const open = (task: Task) => router.push({ pathname: '/task/[id]', params: { id: task.id } });
   const updated = (date: Date | null | undefined) =>
     date ? [fmt(copy.today.updated, { when: formatUpdated(date, today) })] : [];
@@ -178,7 +183,7 @@ export default function TodayScreen() {
   if (loaded.status === 'loading' && !data) {
     body = (
       <Skeleton label={copy.today.loading}>
-        <SkeletonBlock height={132} />
+        <SkeletonBlock height={112} />
       </Skeleton>
     );
   } else if (loaded.status === 'error' && !data) {
@@ -186,7 +191,13 @@ export default function TodayScreen() {
   } else {
     const seeAll = filter === 'projects' ? 'projects' : 'tasks';
     body = (
-      <View>
+      <View
+        testID="home-cards"
+        onLayout={({ nativeEvent: { layout } }) => {
+          // Only cards move the sheet, so it does not jump between filters.
+          if (cards.length > 0) setCardsBottom(layout.y + layout.height);
+        }}
+      >
         <SectionHeader
           title={copy.today.filter[filter]}
           count={cards.length}
@@ -225,13 +236,13 @@ export default function TodayScreen() {
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.bg }]} edges={['top', 'left', 'right']}>
-      <View style={styles.stage} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+      <View testID="home-stage" style={styles.stage} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
         <ScrollView
           // The expanded Schedule covers this content, so screen readers skip it.
           accessibilityElementsHidden={expanded}
           importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingBottom: schedulePeek(height) + spacing.lg }]}
+          contentContainerStyle={[styles.content, { paddingBottom: peek + spacing.lg }]}
           refreshControl={
             <RefreshControl
               refreshing={loaded.refreshing}
@@ -243,17 +254,19 @@ export default function TodayScreen() {
         >
           <View style={styles.header}>
             <View style={styles.flex}>
-              <AppText variant="body" muted>
-                {greeting}
-              </AppText>
+              <View style={styles.greeting}>
+                <AppText variant="bodySmall" muted>
+                  {greeting}
+                </AppText>
+                <AppText variant="bodySmall" muted numberOfLines={1} style={styles.date}>
+                  {dateLine}
+                </AppText>
+              </View>
               {name ? (
                 <AppText variant="h1" accessibilityRole="header" numberOfLines={1}>
                   {name}
                 </AppText>
               ) : null}
-              <AppText variant="bodySmall" muted>
-                {dateLine}
-              </AppText>
             </View>
             <IconButton
               icon="settings-outline"
@@ -301,6 +314,7 @@ export default function TodayScreen() {
         </ScrollView>
         <ScheduleSheet
           height={height}
+          peek={peek}
           days={days}
           tasks={data?.scheduled ?? []}
           selected={selected}
@@ -319,8 +333,10 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   stage: { flex: 1, overflow: 'hidden' },
-  content: { padding: spacing.lg, gap: spacing.md },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  greeting: { flexDirection: 'row', gap: spacing.sm },
+  date: { flexShrink: 1 },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -335,7 +351,7 @@ const styles = StyleSheet.create({
   row: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   card: {
     width: 208,
-    minHeight: 132,
+    minHeight: 112,
     flexDirection: 'row',
     borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,

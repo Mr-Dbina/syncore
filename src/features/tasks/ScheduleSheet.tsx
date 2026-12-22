@@ -20,9 +20,13 @@ export function priorityBar(task: Task, colors: ThemeColors): string {
   return { high: colors.danger, medium: colors.warning, low: colors.success }[task.priority];
 }
 
-// How much of the sheet shows on Home while it is collapsed.
-export function schedulePeek(height: number): number {
-  return Math.round(Math.min(340, height * 0.5));
+// Dog handle, title, and date strip: the least the collapsed sheet can show and still be useful.
+const MIN_PEEK = 160;
+const MAX_PEEK = 340;
+
+// How much of the sheet shows on Home while it is collapsed: whatever the cards above it leave free.
+export function schedulePeek(height: number, cardsBottom: number): number {
+  return Math.round(Math.max(MIN_PEEK, Math.min(MAX_PEEK, height - cardsBottom - spacing.md)));
 }
 
 function DateStrip({
@@ -108,6 +112,7 @@ function ScheduleItem({ task, onOpen, onToggle }: { task: Task; onOpen: () => vo
 // Schedule card on Home. The dog handle expands it into the day timeline; dragging the top does the same.
 export function ScheduleSheet({
   height,
+  peek,
   days,
   tasks,
   selected,
@@ -118,6 +123,7 @@ export function ScheduleSheet({
   onToggle,
 }: {
   height: number;
+  peek: number;
   days: string[];
   tasks: Task[];
   selected: string;
@@ -129,7 +135,7 @@ export function ScheduleSheet({
 }) {
   const { colors } = useTheme();
   const [dragging, setDragging] = useState(false);
-  const travel = height - schedulePeek(height);
+  const travel = height - peek;
   // 0 is collapsed, 1 is expanded.
   const progress = useSharedValue(expanded ? 1 : 0);
   const dragStart = useSharedValue(0);
