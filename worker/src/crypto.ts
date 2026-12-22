@@ -38,7 +38,8 @@ async function importKey(secret: string | undefined): Promise<CryptoKey> {
 }
 
 function aad(uid: string): Uint8Array<ArrayBuffer> {
-  return new TextEncoder().encode(AAD_PREFIX + uid);
+  // Copied because some TextEncoder typings return a buffer type that WebCrypto options reject.
+  return new Uint8Array(new TextEncoder().encode(AAD_PREFIX + uid));
 }
 
 export async function encryptCreds(secret: string | undefined, uid: string, creds: GoogleCreds): Promise<string> {
