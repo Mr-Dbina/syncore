@@ -444,6 +444,13 @@ describe('TEST-13 connection, sync, and disconnect', () => {
     expect((await body(reconnect)).error?.code).toBe('CALENDAR_RECONNECT_REQUIRED');
   });
 
+  it('API-8 reports not connected (not unconfigured) when there are no creds', async () => {
+    const t = setup([], { GOOGLE_CLIENT_ID: undefined, GOOGLE_CLIENT_SECRET: undefined });
+    const response = await t.post('/v1/calendar/sync', upsert);
+    expect(response.status).toBe(409);
+    expect((await body(response)).error?.code).toBe('CALENDAR_NOT_CONNECTED');
+  });
+
   it('API-8 maps Google 5xx to 502', async () => {
     const t = setup([tokenOk, (call) => (call.url.includes('/events') ? json(503) : undefined)]);
     await seedCreds(t.env);

@@ -147,10 +147,10 @@ async function accessTokenFor(env: Env, uid: string, creds: GoogleCreds, client:
 
 async function connectedCreds(c: AppContext, deps: Deps) {
   const uid = c.get('uid');
-  const client = requireClient(c.env, deps.fetchImpl);
   const { creds, exists } = await loadCreds(c.env, uid);
   if (!exists) throw new ApiError(409, 'CALENDAR_NOT_CONNECTED', MESSAGES_CALENDAR.CALENDAR_NOT_CONNECTED);
   if (!creds) throw reconnectRequired();
+  const client = requireClient(c.env, deps.fetchImpl);
   const accessToken = await accessTokenFor(c.env, uid, creds, client);
   return { creds, accessToken };
 }
