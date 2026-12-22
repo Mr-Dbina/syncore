@@ -107,6 +107,7 @@ async function body<T = Record<string, unknown>>(response: Response) {
 describe('protected calendar routes', () => {
   it.each([
     ['POST', '/v1/calendar/connect/start'],
+    ['POST', '/v1/calendar/connect/native'],
     ['POST', '/v1/calendar/connect/status'],
     ['GET', '/v1/calendar/connection'],
     ['POST', '/v1/calendar/sync'],
@@ -300,6 +301,82 @@ describe('TEST-12 connect flow', () => {
     const missing = await t.post('/v1/calendar/connect/status', { state: 'e'.repeat(64) });
     expect((await body(missing)).data.status).toBe('expired');
     expect((await t.post('/v1/calendar/connect/status', { state: 'zz' })).status).toBe(400);
+  });
+});
+
+describe('connect from native Google sign-in', () => {
+  const PATH = '/v1/calendar/connect/native';
+  const BODY = { code: 'auth-code', timeZone: 'Asia/Manila' };
+  const reply = (patch: Record<string, unknown> = {}) =>
+    json(200, {
+      access_token: ACCESS,
+      refresh_token: REFRESH,
+      id_token: idToken(EMAIL),
+      scope: `openid email https://www.googleapis.com/auth/calendar.app.created`,
+      ...patch,
+    });
+  const exchange =
+    (patch: Record<string, unknown> = {}): Handler =>
+    (call) =>
+      call.body.includes('grant_type=authorization_code') ? reply(patch) : undefined;
+  const createCal: Handler = (call) => (call.url.endsWith('/calendar/v3/calendars') ? json(200, { id: CAL_ID }) : undefined);
+  const refreshRevoked: Handler = (call) =>
+    call.body.includes('grant_type=refresh_token') ? json(400, { error: 'invalid_grant' }) : undefined;
+  const stored = (t: ReturnType<typeof setup>) =>
+    decryptCreds(KEY, 'user-alice', t.store.get('google:creds:user-alice')?.value ?? '');
+
+  it('exchanges the code with an empty redirect URI, creates the calendar, and stores ciphertext only', async () => {
+    const t = setup([exchange(), createCal]);
+    const response = await t.post(PATH, BODY);
+    expect(response.status).toBe(200);
+    expect((await body(response)).data).toEqual({ connected: true, calendarEmail: EMAIL });
+    const sent = new URLSearchParams(t.calls[0]?.body);
+    expect(sent.get('code')).toBe('auth-code');
+    expect(sent.get('redirect_uri')).toBe('');
+    expect(t.store.get('google:creds:user-alice')?.value).not.toContain(REFRESH);
+    await expect(stored(t)).resolves.toMatchObject({ calendarId: CAL_ID, refreshToken: REFRESH, calendarEmail: EMAIL });
+    expect(JSON.stringify(t.logs.entries)).not.toMatch(/SECRET|alice@gmail|auth-code/);
+  });
+
+  it('keeps a working connection on a repeat sign-in without using the code', async () => {
+    const t = setup([tokenOk]);
+    await seedCreds(t.env);
+    expect((await body(await t.post(PATH, BODY))).data).toEqual({ connected: true, calendarEmail: EMAIL });
+    expect(t.calls).toHaveLength(1);
+    await expect(stored(t)).resolves.toEqual(creds);
+  });
+
+  it('replaces a revoked connection and reuses its calendar for the same account', async () => {
+    const t = setup([refreshRevoked, exchange()]);
+    await seedCreds(t.env, 'user-alice', { ...creds, refreshToken: 'old-refresh' });
+    expect((await t.post(PATH, BODY)).status).toBe(200);
+    await expect(stored(t)).resolves.toMatchObject({ calendarId: CAL_ID, refreshToken: REFRESH });
+  });
+
+  it('creates a new calendar when the revoked connection belonged to another account', async () => {
+    const t = setup([refreshRevoked, exchange(), createCal]);
+    await seedCreds(t.env, 'user-alice', { ...creds, calendarId: 'other', calendarEmail: 'bob@gmail.com' });
+    expect((await t.post(PATH, BODY)).status).toBe(200);
+    await expect(stored(t)).resolves.toMatchObject({ calendarId: CAL_ID, calendarEmail: EMAIL });
+  });
+
+  it.each([
+    ['no refresh token', { refresh_token: undefined }],
+    ['the calendar permission was not granted', { scope: 'openid email' }],
+  ])('asks to reconnect and stores nothing when %s', async (_name, patch) => {
+    const t = setup([exchange(patch)]);
+    const response = await t.post(PATH, BODY);
+    expect(response.status).toBe(409);
+    expect((await body(response)).error?.code).toBe('CALENDAR_RECONNECT_REQUIRED');
+    expect(t.store.has('google:creds:user-alice')).toBe(false);
+  });
+
+  it('rejects bad input and shares the hourly connect limit', async () => {
+    const t = setup([exchange(), createCal, tokenOk]);
+    expect((await t.post(PATH, { timeZone: 'UTC' })).status).toBe(400);
+    expect((await t.post(PATH, { ...BODY, uid: 'x' })).status).toBe(400);
+    for (let i = 0; i < 10; i += 1) expect((await t.post(PATH, BODY)).status).toBe(200);
+    expect((await t.post(PATH, BODY)).status).toBe(429);
   });
 });
 

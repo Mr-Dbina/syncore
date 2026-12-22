@@ -374,7 +374,7 @@ const settings = {
   ],
   privacyBody: [
     'Syncore stores your name, email, projects, and tasks in your own private space. Only you can read them.',
-    'If you connect Google Calendar, Syncore keeps an encrypted Google access key on its server and only writes events into a calendar named Syncore.',
+    'If you sign in with Google on Android or link Google Calendar, Syncore keeps an encrypted Google access key on its server and only writes events into a calendar named Syncore.',
     'Syncore has no ads and no analytics. Deleting your account removes your data.',
   ],
   dev: {
@@ -394,12 +394,13 @@ const gcal = {
     notConnected: 'Not connected',
     connected: 'Connected as {email}',
     connectedNoEmail: 'Connected',
+    googleConnected: 'Google Calendar connected',
     reconnectNeeded: 'Reconnect needed',
     checking: 'Checking connection...',
     checkFailed: "Couldn't check Google Calendar right now.",
   },
   oneWayNote: "Syncore is the source of truth. Changes in Google Calendar don't come back.",
-  connectAction: 'Connect Google Calendar',
+  connectAction: 'Link Google Calendar',
   reconnectAction: 'Reconnect Google Calendar',
   disconnectAction: 'Disconnect',
   disconnect: {
@@ -410,7 +411,7 @@ const gcal = {
   },
   disconnected: 'Google Calendar disconnected.',
   connect: {
-    title: 'Connect Google Calendar',
+    title: 'Link Google Calendar',
     bullet1: 'Syncore creates a separate calendar named Syncore.',
     bullet2: "Tasks you turn on appear there, with Google Calendar's own reminders.",
     bullet3: "Syncore is the source of truth. Edits in Google Calendar don't sync back.",

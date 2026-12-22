@@ -50,7 +50,7 @@ Copy-Item .dev.vars.example .dev.vars   # fill server secrets; never commit
 | `EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN` | Same |
 | `EXPO_PUBLIC_FIREBASE_PROJECT_ID` | Same |
 | `EXPO_PUBLIC_FIREBASE_APP_ID` | Same |
-| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Optional. Unused while Google sign-in runs through the Worker bridge |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | Web OAuth client ID for native Google sign-in on Android builds. Must equal the Worker's `GOOGLE_AUTH_CLIENT_ID`. Empty means browser sign-in |
 | `EXPO_PUBLIC_GOOGLE_EXPO_CLIENT_ID` | Optional. Unused while Google sign-in runs through the Worker bridge |
 | `EXPO_PUBLIC_WORKER_URL` | Worker base URL. Default: deployed `https://syncore-ai.<subdomain>.workers.dev`. For local Worker dev on a phone use the PC LAN IP, e.g. `http://192.168.1.20:8787` |
 
@@ -144,7 +144,9 @@ npx wrangler secret list
 
 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are optional; set them only to use a separate client for Calendar. `GOOGLE_AUTH_REDIRECT_URI`, `GOOGLE_REDIRECT_URI`, and `TOKEN_ENCRYPTION_KEY` are already set.
 
-How it works: the app calls the Worker, opens the returned Google URL in the system browser, and polls until Google finishes: every 1.5 s for up to 2 minutes for sign-in, every 2 s for up to 5 minutes for Calendar. Returning to the app polls at once. Google redirects to the Worker callback, which finishes the exchange, and the success page opens `syncore://` to return to the installed app. Expo Go does not own that scheme, so switch back to it by hand. Calendar refresh tokens are stored in KV encrypted with AES-256-GCM.
+**Native sign-in (Android builds).** The app shows Google's in-app account picker and asks for Calendar access in the same step. It needs one more credential in the same Google Cloud project: Create credentials > OAuth client ID > **Android**, package `com.nickhos.syncore`, plus the SHA-1 of the key that signs the build (`npx eas-cli credentials -p android`). Without it the app shows "Google sign-in isn't set up yet". The app sends the one-time code to `POST /v1/calendar/connect/native`, which stores the connection.
+
+**Browser sign-in (Expo Go, or no Web client ID in the app) and Link Google Calendar.** The app calls the Worker, opens the returned Google URL in the system browser, and polls until Google finishes: every 1.5 s for up to 2 minutes for sign-in, every 2 s for up to 5 minutes for Calendar. Returning to the app polls at once. Google redirects to the Worker callback, which finishes the exchange, and the success page opens `syncore://` to return to the installed app. Expo Go does not own that scheme, so switch back to it by hand. Calendar refresh tokens are stored in KV encrypted with AES-256-GCM.
 
 ### 4. Groq (Phase 4)
 

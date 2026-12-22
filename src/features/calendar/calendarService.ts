@@ -42,6 +42,14 @@ export async function startConnect(timeZone: string = deviceTimeZone()): Promise
   return { url: data.url, state: data.state };
 }
 
+// Connects with the one-time code from native Google sign-in, so there is no second consent screen.
+export function connectNative(
+  code: string,
+  timeZone: string = deviceTimeZone(),
+): Promise<{ connected: true; calendarEmail: string }> {
+  return callWorker('/v1/calendar/connect/native', { body: { code, timeZone } });
+}
+
 // API-6
 export function connectStatus(state: string): Promise<ConnectStatus> {
   return callWorker<ConnectStatus>('/v1/calendar/connect/status', { body: { state } });

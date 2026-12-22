@@ -65,11 +65,14 @@ export function CalendarSettingsCard() {
 
   const connected = connection?.connected ?? cachedConnected;
   const needsReconnect = connection?.needsReconnect ?? false;
+  // Google sign-in connects Calendar by itself, so these users see a status and get a button only to repair it.
+  const googleUser = user?.providerData.some((provider) => provider.providerId === 'google.com') ?? false;
   const email = connection?.calendarEmail ?? cachedEmail;
 
   let status: string = copy.gcal.status.notConnected;
   if (checking && !connection) status = copy.gcal.status.checking;
   else if (needsReconnect) status = copy.gcal.status.reconnectNeeded;
+  else if (connected && googleUser) status = copy.gcal.status.googleConnected;
   else if (connected) status = email ? fmt(copy.gcal.status.connected, { email }) : copy.gcal.status.connectedNoEmail;
 
   const disconnect = async () => {
@@ -93,7 +96,11 @@ export function CalendarSettingsCard() {
   return (
     <Card style={styles.card}>
       <View style={styles.row}>
-        <Ionicons name="cloud-outline" size={22} color={colors.textMuted} />
+        {connected && !needsReconnect ? (
+          <Ionicons name="checkmark-circle" size={22} color={colors.successInk} />
+        ) : (
+          <Ionicons name="cloud-outline" size={22} color={colors.textMuted} />
+        )}
         <AppText variant="body" style={styles.flex} accessibilityLiveRegion="polite">
           {status}
         </AppText>
@@ -118,7 +125,7 @@ export function CalendarSettingsCard() {
         />
       ) : (
         <AppButton
-          label={needsReconnect ? copy.gcal.reconnectAction : copy.gcal.connectAction}
+          label={needsReconnect || googleUser ? copy.gcal.reconnectAction : copy.gcal.connectAction}
           icon="calendar-outline"
           onPress={() => setConnectOpen(true)}
         />

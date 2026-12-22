@@ -4,6 +4,7 @@ import type { App, AppContext, Deps, Env } from './context';
 import { readBody } from './context';
 import { decryptCreds, encryptCreds, type GoogleCreds } from './crypto';
 import {
+  CALENDAR_ACCESS_SCOPE,
   CALENDAR_SCOPE,
   EVENT_ID_RE,
   MESSAGES_CALENDAR,
@@ -60,6 +61,10 @@ function isTimeZone(value: string): boolean {
 }
 
 const connectStartBody = z.strictObject({ timeZone: z.string().min(1).max(64).refine(isTimeZone) });
+const connectNativeBody = z.strictObject({
+  code: z.string().min(1).max(2048),
+  timeZone: z.string().min(1).max(64).refine(isTimeZone),
+});
 const connectStatusBody = z.strictObject({ state: z.string().regex(STATE_RE) });
 const disconnectBody = z.strictObject({ deleteCalendar: z.boolean() });
 
@@ -154,6 +159,19 @@ async function connectedCreds(c: AppContext, deps: Deps) {
   return { creds, accessToken };
 }
 
+async function limitConnect(c: AppContext, deps: Deps, now: number): Promise<void> {
+  const result = await consumeRateLimit(
+    c.env.SYNCORE_KV,
+    `ratelimit:connect:${c.get('uid')}:${utcHour(now)}`,
+    parseLimit(c.env.CONNECT_HOURLY_LIMIT, 10),
+    CONNECT_COUNTER_TTL,
+    nextUtcHour(now),
+    now,
+    (event) => deps.log({ level: 'warn', requestId: c.get('requestId'), uidHash: c.get('uidHash'), event }),
+  );
+  if (!result.allowed) throw limitError('RATE_LIMITED', MESSAGES.RATE_LIMITED, result.retryAfterSeconds);
+}
+
 function nextDate(date: string): string {
   const [year, month, day] = date.split('-').map(Number);
   return new Date(Date.UTC(year ?? 2000, (month ?? 1) - 1, (day ?? 1) + 1)).toISOString().slice(0, 10);
@@ -182,16 +200,7 @@ export function registerCalendarRoutes(app: App, deps: Deps) {
     const client = requireClient(c.env, deps.fetchImpl);
     const uid = c.get('uid');
     const now = deps.now();
-    const result = await consumeRateLimit(
-      c.env.SYNCORE_KV,
-      `ratelimit:connect:${uid}:${utcHour(now)}`,
-      parseLimit(c.env.CONNECT_HOURLY_LIMIT, 10),
-      CONNECT_COUNTER_TTL,
-      nextUtcHour(now),
-      now,
-      (event) => deps.log({ level: 'warn', requestId: c.get('requestId'), uidHash: c.get('uidHash'), event }),
-    );
-    if (!result.allowed) throw limitError('RATE_LIMITED', MESSAGES.RATE_LIMITED, result.retryAfterSeconds);
+    await limitConnect(c, deps, now);
     const state = randomState();
     const record: ConnectState = {
       uid,
@@ -213,6 +222,41 @@ export function registerCalendarRoutes(app: App, deps: Deps) {
       state,
     });
     return c.json(ok({ url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`, state }));
+  });
+
+  // Native Google sign-in: the app sends the server auth code from the account picker, so no browser consent is needed.
+  app.post('/v1/calendar/connect/native', async (c) => {
+    const body = await readBody(c, connectNativeBody);
+    const client = requireClient(c.env, deps.fetchImpl);
+    const uid = c.get('uid');
+    const now = deps.now();
+    await limitConnect(c, deps, now);
+    const { creds } = await loadCreds(c.env, uid);
+    if (creds) {
+      // Google sends a refresh token only on first consent, so a connection that still works is kept as it is.
+      try {
+        await accessTokenFor(c.env, uid, creds, client);
+        return c.json(ok({ connected: true, calendarEmail: creds.calendarEmail }));
+      } catch (error) {
+        if (!(error instanceof ApiError && error.code === 'CALENDAR_RECONNECT_REQUIRED')) throw error;
+      }
+    }
+    // Codes issued to an Android app are exchanged with an empty redirect URI.
+    const tokens = await exchangeCode({ ...client, redirectUri: '' }, body.code);
+    if (!tokens || !tokens.scope.split(' ').includes(CALENDAR_ACCESS_SCOPE)) throw reconnectRequired();
+    const calendarId =
+      creds?.calendarEmail === tokens.email
+        ? creds.calendarId
+        : await createCalendar(deps.fetchImpl, tokens.accessToken, body.timeZone);
+    await saveCreds(c.env, uid, {
+      refreshToken: tokens.refreshToken,
+      calendarId,
+      calendarEmail: tokens.email,
+      timeZone: body.timeZone,
+      scopes: tokens.scope,
+      connectedAt: new Date(now).toISOString(),
+    });
+    return c.json(ok({ connected: true, calendarEmail: tokens.email }));
   });
 
   // API-5: no Firebase auth; protected by the single-use state. No dynamic data in the HTML.

@@ -30,11 +30,11 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
-function unavailable(): AppError {
+export function unavailable(): AppError {
   return new AppError('GOOGLE_UNAVAILABLE', copy.auth.signIn.googleUnavailable, false);
 }
 
-function cancelled(): AppError {
+export function cancelled(): AppError {
   return new AppError('GOOGLE_CANCELLED', '', false);
 }
 

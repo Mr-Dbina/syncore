@@ -3,7 +3,8 @@ import { ApiError } from './http';
 export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 export const GOOGLE_REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
-export const CALENDAR_SCOPE = 'openid email https://www.googleapis.com/auth/calendar.app.created';
+export const CALENDAR_ACCESS_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+export const CALENDAR_SCOPE = `openid email ${CALENDAR_ACCESS_SCOPE}`;
 export const GOOGLE_TIMEOUT_MS = 8000;
 export const EVENT_ID_RE = /^[A-Za-z0-9_-]{5,1024}$/;
 
