@@ -16,6 +16,7 @@ import { copy } from '@/lib/copy';
 import { db } from '@/lib/firebase';
 import { AppError } from '@/lib/errors';
 import { projectDoc, projectsCol, tasksCol } from '@/lib/paths';
+import { toDate } from '@/lib/timestamps';
 import type { DogDetails, DogLogEntry, DogProfile } from '@/types/domain';
 
 import { MAX_LOG_ENTRIES, mapDog } from './dog';
@@ -98,11 +99,13 @@ export async function getProject(uid: string, projectId: string) {
   return { id: snapshot.id, name: String(data.name ?? ''), dog: mapDog(data.dog) };
 }
 
-export async function listProjects(uid: string): Promise<{ id: string; name: string; dog: DogProfile | null }[]> {
+export async function listProjects(
+  uid: string,
+): Promise<{ id: string; name: string; dog: DogProfile | null; updatedAt: Date | null }[]> {
   const snapshot = await getDocs(query(projectsCol(uid), orderBy('createdAt', 'desc'), limit(MAX_PROJECTS)));
   return snapshot.docs.map((item) => {
     const data = item.data();
-    return { id: item.id, name: String(data.name ?? ''), dog: mapDog(data.dog) };
+    return { id: item.id, name: String(data.name ?? ''), dog: mapDog(data.dog), updatedAt: toDate(data.updatedAt) };
   });
 }
 

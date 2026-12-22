@@ -1,5 +1,8 @@
-import { render, screen, userEvent, waitFor } from '@testing-library/react-native';
+import { act, render, screen, userEvent, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { BackHandler, StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import CalendarScreen from '@/app/(tabs)/calendar';
@@ -8,7 +11,6 @@ import TodayScreen from '@/app/(tabs)/today';
 import ProjectDetailScreen from '@/app/project/[id]';
 import AllTasksScreen from '@/app/tasks';
 import { ToastProvider } from '@/components/overlays';
-import { buildToday } from '@/features/tasks/taskLists';
 import { defaultCalendarSync } from '@/features/tasks/taskRules';
 import { copy, fmt } from '@/lib/copy';
 import { ThemeProvider } from '@/theme';
@@ -18,7 +20,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
-const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), dismissTo: jest.fn() };
+const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), navigate: jest.fn(), dismissTo: jest.fn() };
 let mockParams: Record<string, string> = {};
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -36,7 +38,7 @@ jest.mock('@/features/auth/AuthProvider', () => ({
   useAuth: () => ({ user: { uid: 'alice', email: 'alice@example.com' }, profile: { displayName: 'Alice Doe' } }),
 }));
 
-const mockProjects = { projects: [] as { id: string; name: string }[], reload: jest.fn() };
+const mockProjects = { projects: [] as { id: string; name: string; updatedAt?: Date }[], reload: jest.fn() };
 jest.mock('@/features/projects/ProjectsProvider', () => ({
   useProjects: () => ({
     projects: mockProjects.projects,
@@ -47,7 +49,7 @@ jest.mock('@/features/projects/ProjectsProvider', () => ({
 }));
 
 const mockService = {
-  listToday: jest.fn(),
+  listHome: jest.fn(),
   listTasks: jest.fn(),
   listMonth: jest.fn(),
   listProjectStatuses: jest.fn(),
@@ -65,7 +67,7 @@ jest.mock('@/features/tasks/taskService', () => ({
   newSubtaskId: () => 'log-1',
   listOpenTasks: (...args: unknown[]) => mockService.listOpenTasks(...args),
   listFinishedTasks: (...args: unknown[]) => mockService.listFinishedTasks(...args),
-  listToday: (...args: unknown[]) => mockService.listToday(...args),
+  listHome: (...args: unknown[]) => mockService.listHome(...args),
   listTasks: (...args: unknown[]) => mockService.listTasks(...args),
   listMonth: (...args: unknown[]) => mockService.listMonth(...args),
   listProjectStatuses: (...args: unknown[]) => mockService.listProjectStatuses(...args),
@@ -93,7 +95,9 @@ function Providers({ children }: { children: ReactNode }) {
       }}
     >
       <ThemeProvider>
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          <GestureHandlerRootView>{children}</GestureHandlerRootView>
+        </ToastProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
@@ -131,62 +135,147 @@ beforeEach(() => {
   mockProjects.reload.mockImplementation(async () => mockProjects.projects);
 });
 
-describe('TEST-10 Today', () => {
+describe('TEST-10 Home', () => {
+  const home = (open: Task[] = [], scheduled: Task[] = []) =>
+    mockService.listHome.mockResolvedValue({ open, scheduled });
+  const handle = (label: string) => screen.getByRole('button', { name: label });
+  const sheetOffset = () => {
+    const style = StyleSheet.flatten(screen.getByTestId('schedule-sheet').props.style);
+    return style.transform[0].translateY as number;
+  };
+
   it('shows a skeleton while loading', async () => {
-    mockService.listToday.mockReturnValue(never());
+    mockService.listHome.mockReturnValue(never());
     await render(<TodayScreen />, { wrapper: Providers });
     expect(screen.getByLabelText(copy.today.loading)).toBeOnTheScreen();
   });
 
-  it('shows the empty state with an Add a task action', async () => {
-    mockService.listToday.mockResolvedValue(buildToday([[], []], []));
+  it('shows only the greeting, name, date, and settings in the header', async () => {
+    home();
     const user = userEvent.setup();
     await render(<TodayScreen />, { wrapper: Providers });
-    expect(await screen.findByText(copy.today.emptyTitle)).toBeOnTheScreen();
+    expect(await screen.findByText(copy.today.empty.tasks)).toBeOnTheScreen();
+    expect(screen.getByText(/^Good (morning|afternoon|evening)$/)).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Alice' })).toBeOnTheScreen();
+    // The dog appears once, as the Schedule handle, and never in the header.
+    const dogs = screen.root!.queryAll((node) => node.type === 'Image');
+    expect(dogs).toHaveLength(1);
+    await user.press(screen.getByRole('button', { name: copy.today.openSettings }));
+    expect(mockRouter.navigate).toHaveBeenCalledWith('/settings');
     await user.press(screen.getByRole('button', { name: copy.action.addTask }));
     expect(mockRouter.push).toHaveBeenCalledWith('/new-task');
   });
 
   it('shows the error state and retries', async () => {
-    mockService.listToday.mockRejectedValueOnce(new Error('offline'));
-    mockService.listToday.mockResolvedValueOnce(buildToday([[], []], []));
+    mockService.listHome.mockRejectedValueOnce(new Error('offline'));
     const user = userEvent.setup();
     await render(<TodayScreen />, { wrapper: Providers });
     expect(await screen.findByText(copy.today.errorTitle)).toBeOnTheScreen();
+    home();
     await user.press(screen.getByRole('button', { name: copy.action.tryAgain }));
-    expect(await screen.findByText(copy.today.emptyTitle)).toBeOnTheScreen();
+    expect(await screen.findByText(copy.today.empty.tasks)).toBeOnTheScreen();
   });
 
-  it('shows overdue and today sections, progress counts, and toggles a task optimistically', async () => {
-    const overdue = makeTask({ title: 'Late report', dueDate: '2026-12-20', priority: 'high' });
-    const open = makeTask({ title: 'Morning run', dueDate: '2026-12-31' });
-    const done = makeTask({ title: 'Breakfast', dueDate: '2026-12-31', status: 'done', completedAt: new Date() });
-    mockService.listToday.mockResolvedValue(buildToday([[overdue], []], [open, done]));
-    mockService.toggleAllSubtasks.mockImplementation(async (_uid: string, task: Task) => ({
-      task: { ...task, status: 'done', completedAt: new Date() },
-      created: null,
-    }));
+  it('filters cards by chip and by search over titles and notes', async () => {
+    mockProjects.projects = [{ id: 'p1', name: 'School', updatedAt: new Date(2026, 11, 20) }];
+    home([
+      makeTask({ title: 'Late report', dueDate: '2026-12-20' }),
+      makeTask({ title: 'Call vet', notes: 'Ask about vaccine' }),
+      makeTask({ title: 'Standup', dueDate: '2026-12-31', dueTime: '09:00' }),
+    ]);
     const user = userEvent.setup();
     await render(<TodayScreen />, { wrapper: Providers });
-    expect(await screen.findByText('Late report')).toBeOnTheScreen();
-    expect(screen.getByText(fmt(copy.today.progressCount, { done: 1, total: 2 }))).toBeOnTheScreen();
-    expect(screen.getByRole('header', { name: copy.today.sectionOverdue })).toBeOnTheScreen();
-    await user.press(screen.getByRole('checkbox', { name: fmt(copy.task.markComplete, { title: 'Morning run' }) }));
-    expect(await screen.findByText(fmt(copy.today.progressCount, { done: 2, total: 2 }))).toBeOnTheScreen();
-    expect(mockService.toggleAllSubtasks).toHaveBeenCalledWith('alice', expect.objectContaining({ id: open.id }));
+    expect(await screen.findByRole('button', { name: /^Late report, Overdue/ })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: copy.today.filter.notes }));
+    expect(screen.getByText('Call vet')).toBeOnTheScreen();
+    expect(screen.queryByText('Standup')).toBeNull();
+    await user.press(screen.getByRole('button', { name: copy.today.filter.reminders }));
+    expect(screen.getByText('Standup')).toBeOnTheScreen();
+    expect(screen.queryByText('Call vet')).toBeNull();
+    await user.press(screen.getByRole('button', { name: copy.today.filter.projects }));
+    expect(screen.getByRole('button', { name: /^School, Updated .*20/ })).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: copy.today.filter.tasks }));
+    await user.type(screen.getByLabelText(copy.today.search), 'VACCINE');
+    expect(screen.getByText('Call vet')).toBeOnTheScreen();
+    expect(screen.queryByText('Late report')).toBeNull();
+    await user.type(screen.getByLabelText(copy.today.search), ' zzz');
+    expect(screen.getByText(copy.today.empty.search)).toBeOnTheScreen();
   });
 
-  it('reverts a failed toggle and shows a toast', async () => {
-    const open = makeTask({ title: 'Morning run', dueDate: '2026-12-31' });
-    mockService.listToday.mockResolvedValue(buildToday([[], []], [open]));
+  it('expands into the timeline from the dog handle and collapses on tap or hardware back', async () => {
+    home([], [makeTask({ title: 'Standup', dueDate: '2026-12-31', dueTime: '09:30' })]);
+    let back = () => {};
+    const listen = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      back = () => void handler({} as never);
+      return { remove: () => {} };
+    });
+    const user = userEvent.setup();
+    await render(<TodayScreen />, { wrapper: Providers });
+    expect(await screen.findByText('Standup')).toBeOnTheScreen();
+    expect(screen.queryByText('11:00 AM')).toBeNull();
+    const collapsed = sheetOffset();
+    expect(collapsed).toBeGreaterThan(0);
+
+    await user.press(handle(copy.schedule.open));
+    expect(screen.getByText('11:00 AM')).toBeOnTheScreen();
+    expect(screen.getByText('Standup')).toBeOnTheScreen();
+    await waitFor(() => expect(sheetOffset()).toBeCloseTo(0, 0));
+
+    await user.press(handle(copy.schedule.close));
+    expect(screen.queryByText('11:00 AM')).toBeNull();
+    await waitFor(() => expect(sheetOffset()).toBeCloseTo(collapsed, 0));
+
+    await user.press(screen.getByRole('button', { name: copy.today.schedule }));
+    expect(screen.getByText('11:00 AM')).toBeOnTheScreen();
+    await act(async () => back());
+    expect(screen.queryByText('11:00 AM')).toBeNull();
+    listen.mockRestore();
+  });
+
+  it('opens on an upward flick, closes on a downward drag, and returns after a short pull', async () => {
+    home();
+    const drag = (translationY: number, velocityY: number) =>
+      act(async () =>
+        fireGestureHandler(getByGestureTestId('schedule-pan'), [
+          { translationY: 0, velocityY: 0 },
+          { translationY, velocityY },
+        ]),
+      );
+    await render(<TodayScreen />, { wrapper: Providers });
+    await screen.findByText(copy.today.empty.tasks);
+    await drag(-30, -900);
+    expect(handle(copy.schedule.close)).toBeOnTheScreen();
+    await drag(30, 100);
+    expect(handle(copy.schedule.close)).toBeOnTheScreen();
+    await drag(2000, 100);
+    expect(handle(copy.schedule.open)).toBeOnTheScreen();
+  });
+
+  it('changes the day from the date strip and completes a task with revert on failure', async () => {
+    home(
+      [],
+      [
+        makeTask({ title: 'Morning run', dueDate: '2026-12-31' }),
+        makeTask({ title: 'Dentist', dueDate: '2027-01-01', dueTime: '10:00' }),
+      ],
+    );
     mockService.toggleAllSubtasks.mockRejectedValue(new Error('offline'));
     const user = userEvent.setup();
     await render(<TodayScreen />, { wrapper: Providers });
+    expect(mockService.listHome).toHaveBeenCalledWith('alice', '2026-12-29', '2027-01-11');
     await user.press(
       await screen.findByRole('checkbox', { name: fmt(copy.task.markComplete, { title: 'Morning run' }) }),
     );
     expect(await screen.findByText(copy.toast.saveFailed)).toBeOnTheScreen();
-    expect(screen.getByText(fmt(copy.today.progressCount, { done: 0, total: 1 }))).toBeOnTheScreen();
+    expect(screen.getByText(fmt(copy.schedule.progress, { done: 0, total: 1 }))).toBeOnTheScreen();
+
+    const friday = screen.getByRole('button', { name: /Friday.*(January 1|1 January)/ });
+    await user.press(friday);
+    expect(friday).toBeSelected();
+    expect(screen.getByText('Dentist')).toBeOnTheScreen();
+    expect(screen.queryByText('Morning run')).toBeNull();
   });
 });
 

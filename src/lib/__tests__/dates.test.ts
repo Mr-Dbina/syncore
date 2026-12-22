@@ -5,6 +5,7 @@ import {
   buildTimedEventRange,
   formatDueDate,
   formatDueTime,
+  formatUpdated,
   groupTasksByDate,
   isOverdue,
   monthRange,
@@ -86,5 +87,12 @@ describe('local date helpers', () => {
     ]);
     expect(grouped['2026-12-21'].map((item) => item.id)).toEqual(['early', 'late', 'high-untimed', 'low-untimed']);
     expect(grouped['2026-12-21']).toHaveLength(4);
+  });
+});
+
+describe('formatUpdated', () => {
+  it('shows the time for today and the date for older changes', () => {
+    expect(formatUpdated(new Date(2026, 11, 22, 9, 5), '2026-12-22', 'en-US')).toMatch(/9:05\sAM/);
+    expect(formatUpdated(new Date(2026, 11, 20, 9, 5), '2026-12-22', 'en-US')).toBe('Sun, Dec 20');
   });
 });

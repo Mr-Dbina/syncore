@@ -21,7 +21,7 @@ import { taskDoc, tasksCol } from '@/lib/paths';
 import { toDate } from '@/lib/timestamps';
 import type { Subtask, Task, TaskInput } from '@/types/domain';
 
-import { buildToday, mergeTaskLists, type StatusFilter, type TodaySummary } from './taskLists';
+import { mergeTaskLists, type StatusFilter } from './taskLists';
 import {
   addSubtask,
   changeSubtaskPriority,
@@ -276,30 +276,6 @@ async function run(uid: string, ...constraints: QueryConstraint[]): Promise<Task
   return snapshot.docs.map((item) => mapTask(item.id, item.data()));
 }
 
-const OVERDUE_LIMIT = 50;
-
-// Q-1a (two status queries, IDX-1) and Q-1b, merged client-side.
-export async function listToday(uid: string, today: string): Promise<TodaySummary> {
-  const [todo, inProgress, dueToday] = await Promise.all([
-    run(
-      uid,
-      where('status', '==', 'todo'),
-      where('dueDate', '<', today),
-      orderBy('dueDate', 'asc'),
-      limit(OVERDUE_LIMIT),
-    ),
-    run(
-      uid,
-      where('status', '==', 'in_progress'),
-      where('dueDate', '<', today),
-      orderBy('dueDate', 'asc'),
-      limit(OVERDUE_LIMIT),
-    ),
-    run(uid, where('dueDate', '==', today), limit(MAX_LIST)),
-  ]);
-  return buildToday([todo, inProgress], dueToday, OVERDUE_LIMIT);
-}
-
 export const MONTH_LIMIT = 300;
 
 // Q-2: one visible month only.
@@ -326,6 +302,25 @@ export async function listTasks(
     run(uid, ...scope, where('dueDate', '==', null), limit(MAX_LIST)),
   ]);
   return mergeTaskLists(dated, undated, MAX_LIST);
+}
+
+export interface HomeData {
+  open: Task[];
+  scheduled: Task[];
+}
+
+// Home: open tasks for the cards and search, plus every task due in the visible date strip.
+// shortcut: search covers the first 100 open tasks, when someone passes that add a server-side search.
+export async function listHome(uid: string, firstDay: string, lastDay: string): Promise<HomeData> {
+  const [todo, inProgress, scheduled] = await Promise.all([
+    listTasks(uid, { status: 'todo' }),
+    listTasks(uid, { status: 'in_progress' }),
+    listMonth(uid, firstDay, lastDay),
+  ]);
+  const open = [...todo.tasks, ...inProgress.tasks];
+  const dated = open.filter((task) => task.dueDate !== null);
+  const undated = open.filter((task) => task.dueDate === null);
+  return { open: mergeTaskLists(dated, undated, MAX_LIST).tasks, scheduled };
 }
 
 export const FINISHED_LIMIT = 100;

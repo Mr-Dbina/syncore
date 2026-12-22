@@ -10,6 +10,7 @@ export interface ProjectSummary {
   id: string;
   name: string;
   dog?: DogProfile | null;
+  updatedAt?: Date | null;
 }
 
 interface ProjectsValue {

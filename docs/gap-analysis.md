@@ -92,3 +92,12 @@ Status as of commit `5833d17` plus this session's work. "Done" means code plus a
 | G-34 | Where dog data lives. | An optional `dog` map on the project document (breed, birthday, notes, up to 200 log entries). Owner-only rules and account deletion already cover it. |
 | G-35 | History needs finished tasks, newest first. | New composite index IDX-3 on `tasks`: `projectId`, `status`, `completedAt` descending. Deploy it before release; until then the dog page shows a history error and still lists upcoming care. |
 | G-36 | AI privacy line said only title, notes, and answers are sent. | For a dog's task, the dog's name, breed, age, and notes are sent inside `notes`, cut at 1,000 characters. The copy says so. Medical advice stays a non-goal. |
+
+## 8. Native Google sign-in and Home redesign
+
+| # | Gap or question | Decision |
+|---|---|---|
+| G-37 | Which Calendar scope native sign-in requests. | `calendar.app.created`, the scope the Worker already uses. It is narrower than `calendar.events` and is the one that can create the Syncore calendar. |
+| G-38 | Google returns a refresh token only on first consent. | `POST /v1/calendar/connect/native` keeps a stored connection that still works. If it is broken and Google sends no new refresh token, the route returns `409 CALENDAR_RECONNECT_REQUIRED`, and Settings shows Google users a Reconnect button. |
+| G-39 | Notes and Reminders chips on Home have no data type of their own. | Notes shows open tasks with notes. Reminders shows open tasks with a due time. Syncore still sends no notifications. |
+| G-40 | The Today progress card and the Overdue and Today sections are gone from Home. | Overdue tasks come first in the cards with a red Overdue label. The Schedule header shows the day's completed count, and its items keep the checkbox. |

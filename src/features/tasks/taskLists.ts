@@ -4,48 +4,6 @@ import type { Task, TaskStatus } from '@/types/domain';
 import { PRIORITY_RANK } from './taskRules';
 
 const created = (task: Task) => task.createdAt?.getTime() ?? 0;
-const completed = (task: Task) => task.completedAt?.getTime() ?? 0;
-
-// Q-1a merge: dueDate asc, then priority, then createdAt asc.
-export function sortOverdue(tasks: Task[]): Task[] {
-  return [...tasks].sort(
-    (a, b) =>
-      (a.dueDate ?? '').localeCompare(b.dueDate ?? '') ||
-      PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] ||
-      created(a) - created(b),
-  );
-}
-
-// Q-1b: open tasks by priority then createdAt asc; done tasks after, newest completion first.
-export function sortDueToday(tasks: Task[]): Task[] {
-  return [...tasks].sort((a, b) => {
-    const aDone = a.status === 'done';
-    const bDone = b.status === 'done';
-    if (aDone !== bDone) return aDone ? 1 : -1;
-    if (aDone) return completed(b) - completed(a);
-    return PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || created(a) - created(b);
-  });
-}
-
-export interface TodaySummary {
-  overdue: Task[];
-  dueToday: Task[];
-  done: number;
-  total: number;
-  overdueTruncated: boolean;
-}
-
-export function buildToday(overdueParts: Task[][], dueToday: Task[], overdueLimit = 50): TodaySummary {
-  const overdue = sortOverdue(overdueParts.flat());
-  const todayList = sortDueToday(dueToday);
-  return {
-    overdue,
-    dueToday: todayList,
-    done: todayList.filter((task) => task.status === 'done').length,
-    total: todayList.length,
-    overdueTruncated: overdueParts.some((part) => part.length >= overdueLimit),
-  };
-}
 
 // Q-3/Q-7 merge: dated first (dueDate asc, priority, createdAt desc), then undated (priority, createdAt desc).
 export function mergeTaskLists(dated: Task[], undated: Task[], displayLimit = 100) {
@@ -141,6 +99,28 @@ export function splitAgenda(tasks: Task[]): { timed: Task[]; anytime: Task[] } {
 
 export function dayOfMonth(date: string): number {
   return parseLocalDate(date).getDate();
+}
+
+export interface TimelineHour {
+  hour: number;
+  tasks: Task[];
+}
+
+// Hour rows for the expanded Schedule: 8:00 to 20:00, stretched to fit earlier or later tasks.
+export function buildTimeline(timed: Task[]): TimelineHour[] {
+  const hourOf = (task: Task) => Number(task.dueTime?.slice(0, 2));
+  const hours = timed.map(hourOf);
+  const first = Math.min(8, ...hours);
+  const last = Math.max(20, ...hours);
+  return Array.from({ length: last - first + 1 }, (_, index) => ({
+    hour: first + index,
+    tasks: timed.filter((task) => hourOf(task) === first + index),
+  }));
+}
+
+export function matchesSearch(search: string, ...texts: string[]): boolean {
+  const needle = search.trim().toLowerCase();
+  return texts.some((text) => text.toLowerCase().includes(needle));
 }
 
 export type StatusFilter = 'all' | TaskStatus;

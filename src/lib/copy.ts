@@ -39,24 +39,35 @@ const toast = {
 } as const;
 
 const today = {
-  greeting: {
-    morning: 'Good morning, {name}',
-    afternoon: 'Good afternoon, {name}',
-    evening: 'Good evening, {name}',
+  greeting: { morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' },
+  openSettings: 'Open settings',
+  search: 'Search tasks, notes...',
+  clearSearch: 'Clear search',
+  filterGroup: 'Filter cards',
+  filter: { tasks: 'Tasks', projects: 'Projects', notes: 'Notes', reminders: 'Reminders' },
+  schedule: 'Schedule',
+  seeAll: 'See all',
+  seeAllLabel: { tasks: 'See all tasks', projects: 'See all projects' },
+  updated: 'Updated {when}',
+  empty: {
+    tasks: 'No open tasks.',
+    projects: 'No projects yet.',
+    notes: 'No open tasks with notes.',
+    reminders: 'No open tasks with a due time.',
+    search: 'No matches.',
   },
-  progressTitle: "Today's progress",
-  progressCount: '{done} of {total} complete',
-  statsOverdue: 'Overdue',
-  statsToday: 'Due today',
-  sectionOverdue: 'Overdue',
-  sectionToday: 'Today',
-  seeAll: 'See all tasks',
-  overdueLimit: 'Showing the first 100 overdue tasks.',
-  emptyTitle: 'Nothing due today.',
-  emptyBody: 'Add a task or enjoy the quiet.',
-  loading: "Loading today's tasks",
-  errorTitle: "Couldn't load today.",
+  loading: 'Loading home',
+  errorTitle: "Couldn't load home.",
   errorBody: 'Check your connection and try again.',
+} as const;
+
+const schedule = {
+  title: 'Schedule',
+  open: 'Open schedule',
+  close: 'Close schedule',
+  progress: '{done} of {total} complete',
+  empty: 'No tasks due this day.',
+  more: '{count} more. Open the schedule to see all.',
 } as const;
 
 const tasks = {
@@ -562,6 +573,7 @@ export const copy = {
   tab,
   toast,
   today,
+  schedule,
   tasks,
   task,
   subtask,

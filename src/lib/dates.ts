@@ -73,6 +73,12 @@ export function formatDueTime(timeString: string, locale?: string): string {
   );
 }
 
+// Card metadata: the time for today, the date for anything older.
+export function formatUpdated(date: Date, today: string = todayLocalDate(), locale?: string): string {
+  if (toLocalDateString(date) !== today) return formatDueDate(toLocalDateString(date), locale);
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(date);
+}
+
 export function monthRange(year: number, monthIndex: number): { firstDay: string; lastDay: string } {
   const first = new Date(year, monthIndex, 1);
   const last = new Date(year, monthIndex + 1, 0);

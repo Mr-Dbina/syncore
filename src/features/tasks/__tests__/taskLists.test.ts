@@ -1,7 +1,7 @@
 import { defaultCalendarSync } from '../taskRules';
 import {
   buildMonthGrid,
-  buildToday,
+  buildTimeline,
   greetingKey,
   groupByDueDate,
   mergeTaskLists,
@@ -31,30 +31,6 @@ function makeTask(patch: Partial<Task> = {}): Task {
     ...patch,
   };
 }
-
-describe('buildToday (Q-1a/Q-1b merge)', () => {
-  it('sorts overdue by date then priority and counts only tasks due today', () => {
-    const late = makeTask({ dueDate: '2026-12-20', priority: 'low' });
-    const lateHigh = makeTask({ dueDate: '2026-12-20', priority: 'high', status: 'in_progress' });
-    const older = makeTask({ dueDate: '2026-12-01' });
-    const openToday = makeTask({ dueDate: '2026-12-22', priority: 'low' });
-    const highToday = makeTask({ dueDate: '2026-12-22', priority: 'high' });
-    const doneToday = makeTask({ dueDate: '2026-12-22', status: 'done', completedAt: new Date() });
-    const summary = buildToday([[late, older], [lateHigh]], [doneToday, openToday, highToday]);
-    expect(summary.overdue.map((t) => t.id)).toEqual([older.id, lateHigh.id, late.id]);
-    expect(summary.dueToday.map((t) => t.id)).toEqual([highToday.id, openToday.id, doneToday.id]);
-    expect(summary).toMatchObject({ done: 1, total: 3, overdueTruncated: false });
-  });
-
-  it('flags truncation when either overdue query hits its limit', () => {
-    const many = Array.from({ length: 50 }, () => makeTask({ dueDate: '2026-12-01' }));
-    expect(buildToday([many, []], []).overdueTruncated).toBe(true);
-  });
-
-  it('returns zero totals for an empty day', () => {
-    expect(buildToday([[], []], [])).toMatchObject({ done: 0, total: 0, overdue: [], dueToday: [] });
-  });
-});
 
 describe('mergeTaskLists (Q-3/Q-7)', () => {
   it('puts dated tasks first by date, priority, newest, then undated by priority', () => {
@@ -132,6 +108,21 @@ describe('calendar helpers (TEST-11)', () => {
     const agenda = splitAgenda([late, anyLow, early, anyHigh]);
     expect(agenda.timed.map((t) => t.id)).toEqual([early.id, late.id]);
     expect(agenda.anytime.map((t) => t.id)).toEqual([anyHigh.id, anyLow.id]);
+  });
+});
+
+describe('buildTimeline', () => {
+  it('covers 8:00 to 20:00 and puts each task in its hour', () => {
+    const early = makeTask({ dueTime: '09:00' });
+    const late = makeTask({ dueTime: '09:45' });
+    const rows = buildTimeline([early, late]);
+    expect(rows.map((row) => row.hour)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
+    expect(rows[1].tasks).toEqual([early, late]);
+  });
+
+  it('stretches to fit tasks outside those hours', () => {
+    const rows = buildTimeline([makeTask({ dueTime: '00:10' }), makeTask({ dueTime: '23:59' })]);
+    expect(rows).toHaveLength(24);
   });
 });
 
