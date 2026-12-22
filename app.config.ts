@@ -14,6 +14,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: false,
   },
   android: {
+    package: 'com.nickhos.syncore',
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
       backgroundColor: '#6E533F',
@@ -30,6 +31,12 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
   ],
+  extra: {
+    ...config.extra,
+    eas: {
+      projectId: '50c09d12-35c3-4849-88a2-abc2f8de0216',
+    },
+  },
   experiments: {
     typedRoutes: true,
   },
