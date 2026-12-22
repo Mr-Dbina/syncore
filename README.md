@@ -14,12 +14,11 @@ Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 
 ## Status
 
-- Phase 1 (Foundation): code and automated checks complete. Waiting on owner dog illustration and a phone smoke check in Expo Go.
-- Phase 2 (Firebase and Data): done. Rules tests pass on the emulator; rules and indexes are deployed to `syncore-2bbac`.
-- Phase 4 (Worker AI): done. `POST /v1/ai/questions` and `/v1/ai/breakdown` are live behind Firebase ID-token auth.
-- Phase 5 (Task core UI): screens built; waiting on the phone gate.
-- Phase 3 (Authentication): email/password and Google sign-in (Worker bridge) complete with unit and component tests. Waiting on live phone checks TEST-1/TEST-2.
+- Phases 1 to 8: code and automated checks complete (app 175 tests, Worker 100 tests, Firestore rules 6 tests). Worker deployed.
+- Waiting on the owner: Google OAuth client and its two Worker secrets, the dog illustration, and the phone test script in `docs/test-log.md`.
+- Until the OAuth client exists, Google sign-in shows "Google sign-in isn't set up yet" and Calendar connect shows "Google Calendar isn't set up yet". Everything else works.
 - `assets/icon.png`, `adaptive-icon.png`, `splash-icon.png`, `dog-mark.png`, `favicon.png` are **temporary geometric placeholders** until the owner saves the dog illustration to `assets/source/dog-icon.png`.
+- Release checklist: [`docs/release-checklist.md`](docs/release-checklist.md).
 
 ## Prerequisites
 
@@ -123,14 +122,26 @@ Create project `syncore` on Spark, enable Email/Password and Google providers, a
 
 ### 3. Google Cloud OAuth (Phase 3 and 7)
 
-Configure OAuth consent screen in Testing mode, add owner account as test user, create Web OAuth clients with redirect URIs for Expo Go sign-in and Worker Calendar connect. Details for Calendar arrive in Phase 7.
+One Web OAuth client serves both Google sign-in and Google Calendar (gap-analysis G-19).
 
-Google sign-in (Phase 3) uses a Worker-hosted bridge instead of the retired Expo auth proxy (ADR-1, P3-6 fallback). The app calls `POST /v1/auth/google/start`, opens the returned Google URL in the system browser, and polls `GET /v1/auth/google/status` every 2 s for up to 5 minutes. Google redirects to `GET /oauth/google-auth/callback` on the Worker, which exchanges the code and hands the ID token to the app once.
+1. Open `https://console.cloud.google.com`, pick (or create) a project with **no billing account**.
+2. APIs & Services > Library: enable **Google Calendar API**.
+3. APIs & Services > OAuth consent screen: User type External, publishing status **Testing**, add your Google account under Test users. Scopes: `openid`, `email`, `profile`, `.../auth/calendar.app.created`.
+4. APIs & Services > Credentials > Create credentials > OAuth client ID > **Web application**. Authorized redirect URIs:
+   - `https://syncore-ai.YOUR-SUBDOMAIN.workers.dev/oauth/google-auth/callback` (sign-in)
+   - `https://syncore-ai.YOUR-SUBDOMAIN.workers.dev/oauth/google/callback` (Calendar)
+5. Copy the client ID and secret into the Worker, then confirm:
 
-1. Add authorized redirect URI `http://<PC-LAN-IP>:8787/oauth/google-auth/callback` to the Web OAuth client.
-2. Put `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET`, `GOOGLE_AUTH_REDIRECT_URI` in `worker/.dev.vars`.
-3. Set `EXPO_PUBLIC_WORKER_URL=http://<PC-LAN-IP>:8787` in `.env`, then restart Metro with `npx expo start -c`.
-4. Run the Worker with `cd worker` then `npm run dev`.
+```powershell
+cd worker
+npx wrangler secret put GOOGLE_AUTH_CLIENT_ID
+npx wrangler secret put GOOGLE_AUTH_CLIENT_SECRET
+npx wrangler secret list
+```
+
+`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are optional; set them only to use a separate client for Calendar. `GOOGLE_AUTH_REDIRECT_URI`, `GOOGLE_REDIRECT_URI`, and `TOKEN_ENCRYPTION_KEY` are already set.
+
+How it works: the app calls the Worker, opens the returned Google URL in the system browser, and polls every 2 s for up to 5 minutes. Google redirects to the Worker callback, which finishes the exchange. Calendar refresh tokens are stored in KV encrypted with AES-256-GCM.
 
 ### 4. Groq (Phase 4)
 
@@ -145,7 +156,9 @@ Create KV namespaces, replace placeholder IDs in `wrangler.toml`, set secrets wi
 - Requires Metro running on the PC; no standalone iOS build at $0 (Apple Developer Program costs $99/year) and no store publishing (Google Play costs $25).
 - No home-screen icon in Expo Go; icon assets are prepared for a future build.
 - No managed Firestore backups or exports on Spark; enabling them requires billing.
-- Google OAuth consent screen stays in Testing mode; only added test users can connect Calendar.
+- Google OAuth consent screen stays in Testing mode; only added test users can connect Calendar. Google expires Testing-mode refresh tokens after 7 days, so Settings will show "Reconnect needed" about weekly.
+- One Worker (`syncore-ai`) serves build, test, and production; there is no separate staging Worker (gap-analysis G-2). Roll back with `npx wrangler deployments list` then `npx wrangler rollback <version-id>`.
+- `npm audit --omit=dev` reports high findings in Expo CLI build tooling (plist, minimatch); they run only on the PC, not in the app (gap-analysis G-29).
 - Free-tier quotas can pause features; the app shows a mapped message and never asks for payment.
 - v1 scope excludes offline edits, search, recurring tasks, two-way Calendar sync, in-app notifications, uploads, payments, sharing/teams, and an admin panel.
 - Google Calendar is one-way only: Syncore writes to a dedicated "Syncore" calendar; edits made in Google Calendar do not flow back.

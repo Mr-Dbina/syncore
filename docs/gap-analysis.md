@@ -17,12 +17,12 @@ Status as of commit `eb6f255` plus this session's work. "Done" means code plus a
 | 1 Foundation | Expo Router shell, Dog Coat tokens + contrast test, ThemeProvider, config, Worker `/health`, CI | Done. Dog illustration still a placeholder (owner asset) |
 | 2 Data | Rules, indexes, task rules, dates, errors, task/project/profile services, rules tests, emulator seed | Code done. Rules tests and deploy closed this session (see 4) |
 | 3 Auth | AuthProvider, gate, SCR-1/2/3, sign out, Google sign-in via Worker bridge | Done in code. Google sign-in needs owner OAuth client (owner list). TEST-1/TEST-2 phone checks open |
-| 4 Worker AI | Firebase token verification, API-2 questions, API-3 breakdown, Groq client, limits, logs | Missing at start of session |
-| 5 Task core UI | CMP library, Today, All Tasks, New/Edit Task, Task Detail checklist, Projects, Project Detail/Editor, Calendar, Settings shell | Missing (placeholders only) |
-| 6 AI flow UI | aiService, offer sheet, 5-question wizard, save checklist | Missing |
-| 7 Google Calendar | Worker API-4 to API-9, crypto, app connect sheet, sync row, delete account | Missing |
-| 8 Hardening | A11y, copy audit, offline pass, security scan, failure register | Missing |
-| 9 Deployment | Prod rules/indexes, Worker deploy, $0 audit, release tag | Worker deployed and rules deploy this session; rest pending |
+| 4 Worker AI | Firebase token verification, API-2 questions, API-3 breakdown, Groq client, limits, logs | Done (deployed) |
+| 5 Task core UI | CMP library, Today, All Tasks, New/Edit Task, Task Detail checklist, Projects, Project Detail/Editor, Calendar, Settings shell | Done in code; Gate 1 phone check open |
+| 6 AI flow UI | aiService, offer sheet, 5-question wizard, save checklist | Done in code (TEST-5/6); phone timing runs open |
+| 7 Google Calendar | Worker API-4 to API-9, crypto, app connect sheet, sync row, delete account | Done in code and deployed (TEST-12/13/14/15/17); live Google run needs owner OAuth client |
+| 8 Hardening | A11y, copy audit, offline pass, security scan, failure register | Automated part done (TEST-18, audits, secret scan, failure register evidence); screen reader, 200% text, widths, and TEST-19 are phone checks |
+| 9 Deployment | Prod rules/indexes, Worker deploy, $0 audit, release tag | Rules/indexes and Worker deployed; console $0 audit, production smoke, and tag `v0.1.0` are on `docs/release-checklist.md` |
 
 ## 3. Gaps and contradictions in the blueprint, with decisions
 
@@ -64,3 +64,22 @@ Status as of commit `eb6f255` plus this session's work. "Done" means code plus a
 | Expo Go only, Metro on PC | App unusable when PC is off | Documented limitation |
 | No Firestore backups on Spark | Data loss not recoverable | Accepted; README warning |
 | Sample data mixed with real data | Owner confusion | `sample-` IDs, dev-only buttons, Clear removes only sample docs |
+
+## 6. Phase 6 to 8 decisions (2026-12-22)
+
+| # | Gap or question | Decision |
+|---|---|---|
+| G-19 | Blueprint plans a separate Calendar OAuth client (`GOOGLE_CLIENT_ID/SECRET`). | Calendar falls back to the sign-in client (`GOOGLE_AUTH_CLIENT_ID/SECRET`) when `GOOGLE_CLIENT_ID` is unset. The owner creates one Web client with both redirect URIs and sets two secrets. A separate client still works if set. |
+| G-20 | What the app shows before the OAuth client exists. | Worker returns `503 CALENDAR_NOT_CONFIGURED` from connect start; the app maps it to "Google Calendar isn't set up yet." Credentials are checked before config on API-8, so users without creds get the documented `409 CALENDAR_NOT_CONNECTED`. |
+| G-21 | API-8 delete with `eventId: null` (sync failed before an event id was stored). | Worker finds events by `syncoreTaskId` and deletes them, so retried inserts never leave orphans (FAIL-13/14). |
+| G-22 | Toggle off / delete task after Settings disconnect (no creds, events stay by design). | `CALENDAR_NOT_CONNECTED` on event removal counts as removed; the local change proceeds. Any other failure blocks the local change (INV-5). |
+| G-23 | API-9 `deleteCalendar:true` when the refresh token is revoked or creds cannot be decrypted. | The calendar is unreachable, so cleanup deletes the stored creds and returns `calendarDeleted:false`; account deletion continues. Upstream 5xx still returns 502 and keeps creds. |
+| G-24 | API-5 checks `error` before state status. | Status is checked first, so a used state can never be flipped to `error` by a replayed `error=` callback. |
+| G-25 | When to ask for re-auth before account deletion. | Ask when `metadata.lastSignInTime` is older than 5 minutes. If Firebase still returns `requires-recent-login` at the Auth step, ask again and resume from that step. |
+| G-26 | OP-21 profile flag write before Firestore deletion. | Skipped: the profile doc is deleted two steps later, and a failed run leaves Settings to re-check API-7. |
+| G-27 | P6-5 "checklist arrival animation". | Not built. The checklist appears on return with the "Checklist saved" toast; no motion means nothing to gate on Reduce Motion. |
+| G-28 | Connect polling "foreground only" when `AppState.currentState` is `unknown` at launch. | Polling pauses only in `background`; returning to `active` triggers an immediate check. |
+| G-29 | `npm audit --omit=dev`: 12 high in `@expo/cli`, `@expo/config-plugins`, `plist`, `minimatch`. | Accepted: build tooling on the PC, not in the app bundle. The only offered fix downgrades to Expo 52, which breaks SDK 58. Re-check on the next Expo patch. Worker: 0 findings. |
+| G-30 | Phase 9 staging Worker and rollback rehearsal on staging. | Follows G-2: one Worker. Rollback commands are documented in README and the release checklist; rehearsal is optional for the owner. |
+| G-31 | Wizard custom-answer field label. | Labeled "Type a short answer" (not "Something else") so screen readers do not announce the radio label twice. |
+
