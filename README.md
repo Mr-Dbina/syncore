@@ -131,6 +131,8 @@ One Web OAuth client serves both Google sign-in and Google Calendar (gap-analysi
 4. APIs & Services > Credentials > Create credentials > OAuth client ID > **Web application**. Authorized redirect URIs:
    - `https://syncore-ai.YOUR-SUBDOMAIN.workers.dev/oauth/google-auth/callback` (sign-in)
    - `https://syncore-ai.YOUR-SUBDOMAIN.workers.dev/oauth/google/callback` (Calendar)
+
+   Both are required, on the same client. They must match `GOOGLE_AUTH_REDIRECT_URI` and `GOOGLE_REDIRECT_URI` in the Worker exactly.
 5. Copy the client ID and secret into the Worker, then confirm:
 
 ```powershell
@@ -142,7 +144,7 @@ npx wrangler secret list
 
 `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` are optional; set them only to use a separate client for Calendar. `GOOGLE_AUTH_REDIRECT_URI`, `GOOGLE_REDIRECT_URI`, and `TOKEN_ENCRYPTION_KEY` are already set.
 
-How it works: the app calls the Worker, opens the returned Google URL in the system browser, and polls every 2 s for up to 5 minutes. Google redirects to the Worker callback, which finishes the exchange. Calendar refresh tokens are stored in KV encrypted with AES-256-GCM.
+How it works: the app calls the Worker, opens the returned Google URL in the system browser, and polls every 2 s for up to 5 minutes. Google redirects to the Worker callback, which finishes the exchange, and the success page opens `syncore://` to return to the installed app. Expo Go does not own that scheme, so switch back to it by hand. Calendar refresh tokens are stored in KV encrypted with AES-256-GCM.
 
 ### 4. Groq (Phase 4)
 
@@ -169,6 +171,7 @@ Create KV namespaces, replace placeholder IDs in `wrangler.toml`, set secrets wi
 - **Firestore rules tests fail to start:** the emulator needs Java 21+. Set `JAVA_HOME` to a JDK 25 folder for the run. If port 8085 is busy, change it in `firebase/firebase.json` and `firebase/__tests__/rules.test.ts`.
 - **App cannot reach Metro or Worker:** confirm phone and PC are on the same network, or use `npx expo start --tunnel`; confirm `EXPO_PUBLIC_WORKER_URL` points to an address the phone can reach (use the PC LAN IP instead of `127.0.0.1` when testing on a physical phone).
 - **Config error on app start:** read the error; it names the missing `EXPO_PUBLIC_*` variable.
+- **`Error 400: redirect_uri_mismatch` from Google:** the callback URI for that flow is missing from the OAuth client. Add it exactly as listed in Owner setup step 3.
 - **Worker `/health` fails:** run `npm test` and `npm run typecheck` in `worker/`; confirm `wrangler.toml` KV id is replaced for deployed runs.
 
 ## Sample data (development only)

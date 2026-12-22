@@ -5,6 +5,7 @@ import { Text } from 'react-native';
 
 import AuthLayout from '@/app/(auth)/_layout';
 import TabsLayout from '@/app/(tabs)/_layout';
+import * as nativeIntent from '@/app/+native-intent';
 import RootLayout from '@/app/_layout';
 import Index from '@/app/index';
 
@@ -36,6 +37,7 @@ jest.mock('@/components/TabBar', () => ({ TabBar: () => null }));
 // The real layouts and index, with stub screens behind them.
 const routes = {
   _layout: RootLayout,
+  '+native-intent': nativeIntent,
   index: Index,
   '(auth)/_layout': AuthLayout,
   '(tabs)/_layout': TabsLayout,
@@ -43,6 +45,9 @@ const routes = {
   '(auth)/sign-in': () => <Text>Sign-in screen</Text>,
   '(tabs)/today': () => <Text>Today screen</Text>,
 };
+
+// Expo Router copies expo-linking on first use, so the spy must exist before the first render.
+const listen = jest.spyOn(jest.requireMock('expo-linking'), 'addEventListener');
 
 async function setStatus(status: string) {
   mockStatus = status;
@@ -84,4 +89,24 @@ it('signing out from a pushed screen leaves nothing to go back to', async () => 
   await setStatus('signedOut');
   expect(await screen.findByText('Sign-in screen')).toBeTruthy();
   expect(router.canGoBack()).toBe(false);
+});
+
+// The OAuth callback page opens syncore:// while the app is waiting in the background.
+it.each([
+  ['syncore://', 'Delete screen'],
+  ['syncore:///', 'Delete screen'],
+  ['syncore://today', 'Today screen'],
+])('returning through %s while running shows %s', async (url, expected) => {
+  listen.mockClear();
+  mockStatus = 'signedIn';
+  await renderRouter(routes, { initialUrl: '/' });
+  await screen.findByText('Today screen');
+  await act(async () => router.push('/delete-account'));
+  await screen.findByText('Delete screen');
+  await act(async () => {
+    const [, listener] = listen.mock.lastCall as [string, (event: { url: string }) => void];
+    listener({ url });
+  });
+  expect(await screen.findByText(expected)).toBeTruthy();
+  expect(screen.queryByText(/unmatched/i)).toBeNull();
 });

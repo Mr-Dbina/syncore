@@ -1594,7 +1594,7 @@ Navigation rules:
 - N-4: Task Detail, All Tasks, Project Detail, and editors push on the root stack with a back button. Auth screens are never reachable when signed in.
 - N-5: AI Wizard is `presentation: "fullScreenModal"`; closing it returns to Task Detail. Task form, Project Editor, sheets, and confirmation dialogs use modal presentation.
 - N-6: Every modal that can lose typed input (New Task, Edit Task, Project Editor, AI Wizard after an answer) asks before discarding.
-- N-7: Deep links are accepted only for `syncore://` app routes used internally; no public web links and no auth callback deep link. OAuth returns through polling, not deep link (ADR-9).
+- N-7: Deep links are accepted only for `syncore://` app routes used internally; no public web links and no auth callback deep link. OAuth results return through polling, not deep link (ADR-9); the callback page opens bare `syncore://` only to bring the installed app forward.
 - N-8: System back on Android follows the same rule as the visible back control; on the first tab it exits only when no modal or sheet is open.
 
 ### A2. Flow Inventory

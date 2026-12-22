@@ -20,7 +20,7 @@ import {
   type EventResource,
   type GoogleClient,
 } from './google';
-import { htmlPage, randomState } from './googleAuth';
+import { CSP, htmlPage, randomState, SUCCESS_HTML } from './googleAuth';
 import { ApiError, MESSAGES, ok } from './http';
 import { consumeRateLimit, limitError, nextUtcHour, parseLimit, utcHour } from './ratelimit';
 import { dateString, timeString } from './schema';
@@ -28,11 +28,10 @@ import { dateString, timeString } from './schema';
 export const CONNECT_STATE_TTL = 600;
 const CONNECT_COUNTER_TTL = 7200;
 const MAX_EVENT_MS = 24 * 60 * 60 * 1000;
-const CSP = "default-src 'none'; style-src 'unsafe-inline'";
 const STATE_RE = /^[0-9a-f]{64}$/;
 
 export const CONNECT_HTML = {
-  success: htmlPage('Syncore is connected.', 'Return to the app.'),
+  success: SUCCESS_HTML,
   cancelled: htmlPage('Connection cancelled.', 'You can return to Syncore.'),
   failed: htmlPage('Could not connect Google Calendar.', 'Return to Syncore and try again.'),
   expired: htmlPage('This link expired.', 'Return to Syncore and try again.'),

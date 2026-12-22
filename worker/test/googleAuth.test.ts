@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { createApp, type Env } from '../src/index';
+import { expectReturnsToApp } from './helpers';
 
 function memoryKv() {
   const store = new Map<string, { value: string; ttl?: number }>();
@@ -78,8 +79,9 @@ describe('Google auth bridge', () => {
 
     const callback = await app.request(`/oauth/google-auth/callback?code=abc&state=${state}`, {}, env);
     expect(callback.status).toBe(200);
-    expect(callback.headers.get('content-security-policy')).toContain("default-src 'none'");
-    expect(await callback.text()).not.toContain('google-id-token');
+    const page = await callback.text();
+    expect(page).not.toContain('google-id-token');
+    await expectReturnsToApp(callback, page);
 
     const complete = await app.request(`/v1/auth/google/status?state=${state}`, {}, env);
     expect(await complete.json()).toEqual({
@@ -98,7 +100,8 @@ describe('Google auth bridge', () => {
     const { json } = await start(app, env);
     const state = json.data.state;
 
-    await app.request(`/oauth/google-auth/callback?error=access_denied&state=${state}`, {}, env);
+    const callback = await app.request(`/oauth/google-auth/callback?error=access_denied&state=${state}`, {}, env);
+    expect(await callback.text()).not.toContain('<script>');
     const status = await app.request(`/v1/auth/google/status?state=${state}`, {}, env);
     expect(await status.json()).toMatchObject({ data: { status: 'error', reason: 'cancelled' } });
 

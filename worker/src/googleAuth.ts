@@ -88,12 +88,24 @@ export async function exchangeGoogleCode(
   return typeof json.id_token === 'string' && json.id_token.length > 0 ? json.id_token : null;
 }
 
-export function htmlPage(title: string, message: string): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;background:#FFF9F0;color:#2A1E17;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0"><main style="max-width:22rem;padding:24px;text-align:center"><h1 style="font-size:1.25rem">${title}</h1><p>${message}</p></main></body></html>`;
+const RETURN_SCRIPT = "window.location.href='syncore://'";
+// The hash is the SHA-256 of RETURN_SCRIPT: change both together, or the browser blocks the script.
+export const CSP =
+  "default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-H7WZpj6a93gVAkdI7YApCutzM2r85/1ISa4pqb5OFzk='";
+
+export function htmlPage(title: string, message: string, extra = ''): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head><body style="font-family:system-ui,sans-serif;background:#FFF9F0;color:#2A1E17;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0"><main style="max-width:22rem;padding:24px;text-align:center"><h1 style="font-size:1.25rem">${title}</h1><p>${message}</p>${extra}</main></body></html>`;
 }
 
+// Chrome can block the automatic jump to the app, so the button stays as the fallback.
+export const SUCCESS_HTML = htmlPage(
+  'Syncore is connected.',
+  'Return to the Syncore app.',
+  `<a href="syncore://" style="display:inline-block;padding:14px 24px;border-radius:12px;background:#6E533F;color:#FFFFFF;font-weight:600;text-decoration:none">Return to Syncore</a><script>${RETURN_SCRIPT}</script>`,
+);
+
 export const CALLBACK_HTML = {
-  success: htmlPage('Syncore is connected.', 'Return to the Syncore app.'),
+  success: SUCCESS_HTML,
   cancelled: htmlPage('Sign-in cancelled.', 'You can close this page and return to Syncore.'),
   failed: htmlPage('Sign-in failed.', 'Close this page and try again in Syncore.'),
   expired: htmlPage('That link expired.', 'Return to Syncore and try again.'),

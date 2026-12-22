@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { decryptCreds, encryptCreds, type GoogleCreds } from '../src/crypto';
 import { createApp, type Env } from '../src/index';
-import { NOW, captureLogs, makeEnv, makeSigner, type Signer } from './helpers';
+import { NOW, captureLogs, expectReturnsToApp, makeEnv, makeSigner, type Signer } from './helpers';
 
 // 32 zero-free test bytes, base64. Test-only key.
 const KEY = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i + 1)));
@@ -219,8 +219,8 @@ describe('TEST-12 connect flow', () => {
     const { state } = await start(t);
     const callback = await t.app.request(`/oauth/google/callback?state=${state}&code=auth-code`, {}, t.env);
     expect(callback.status).toBe(200);
-    expect(callback.headers.get('Content-Security-Policy')).toBe("default-src 'none'; style-src 'unsafe-inline'");
     const page = await callback.text();
+    await expectReturnsToApp(callback, page);
     for (const secret of [REFRESH, ACCESS, EMAIL, 'auth-code']) expect(page).not.toContain(secret);
     const createCall = t.calls.find((call) => call.url.endsWith('/calendars'));
     expect(JSON.parse(createCall?.body ?? '{}')).toEqual({ summary: 'Syncore', timeZone: 'Asia/Manila' });

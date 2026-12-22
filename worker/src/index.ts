@@ -10,6 +10,7 @@ import {
   buildGoogleAuthUrl,
   CALLBACK_HTML,
   COMPLETE_TTL,
+  CSP,
   deleteState,
   exchangeGoogleCode,
   googleAuthConfigured,
@@ -32,8 +33,6 @@ export interface AppOptions {
   now?: () => number;
   log?: (entry: LogEntry) => void;
 }
-
-const CSP = "default-src 'none'; style-src 'unsafe-inline'";
 
 // Google sign-in bridge runs before the user has a Firebase session (ADR-1 amendment), so it is not behind auth.
 const PUBLIC_V1_PREFIX = '/v1/auth/google/';
