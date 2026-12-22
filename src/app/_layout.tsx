@@ -73,6 +73,7 @@ function RootNavigator() {
             <Stack.Screen name="task/[id]" />
             <Stack.Screen name="ai-wizard/[id]" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
             <Stack.Screen name="project/[id]" />
+            <Stack.Screen name="delete-account" options={{ gestureEnabled: false }} />
           </Stack.Protected>
           <Stack.Protected guard={status === 'signedOut'}>
             <Stack.Screen name="(auth)" />

@@ -10,6 +10,7 @@ import { AppButton, AppText, IconButton, InlineBanner, SegmentedControl, TextFie
 import { projectTint } from '@/features/projects/projectTint';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { copy, copyText } from '@/lib/copy';
+import { AppError } from '@/lib/errors';
 import { radius, spacing, useTheme } from '@/theme';
 import type { TaskPriority } from '@/types/domain';
 
@@ -115,8 +116,8 @@ export function TaskForm({
     try {
       const next = await onSubmit({ ...values, title: values.title.trim() });
       leave(next ?? (() => router.back()));
-    } catch {
-      setSaveError(copy.task.saveFailed);
+    } catch (caught) {
+      setSaveError(caught instanceof AppError ? caught.message : copy.task.saveFailed);
       setSaving(false);
     }
   };
@@ -129,8 +130,8 @@ export function TaskForm({
       await onDelete();
       setConfirmDelete(false);
       leave(() => router.dismissTo('/today'));
-    } catch {
-      setDeleteError(copy.task.deleteFailed);
+    } catch (caught) {
+      setDeleteError(caught instanceof AppError ? caught.message : copy.task.deleteFailed);
       setDeleting(false);
     }
   };

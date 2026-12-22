@@ -50,6 +50,9 @@ jest.mock('@/features/tasks/taskService', () => ({
   newSubtaskId: () => 'new-id',
 }));
 
+jest.mock('@/features/calendar/SyncCard', () => ({ SyncCard: () => null }));
+jest.mock('@/features/calendar/calendarSyncService', () => ({ deleteTaskWithEvent: jest.fn() }));
+
 const mockAi = { generateQuestions: jest.fn(), generateBreakdown: jest.fn() };
 jest.mock('@/features/ai/aiService', () => ({
   generateQuestions: (...args: unknown[]) => mockAi.generateQuestions(...args),

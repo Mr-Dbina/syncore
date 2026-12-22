@@ -12,6 +12,7 @@ export type AppErrorCode =
   | 'CALENDAR_NOT_CONNECTED'
   | 'CALENDAR_RECONNECT_REQUIRED'
   | 'CALENDAR_UPSTREAM_ERROR'
+  | 'CALENDAR_NOT_CONFIGURED'
   | 'INTERNAL_ERROR'
   | 'OFFLINE'
   | 'CLIENT_TIMEOUT'
@@ -49,6 +50,7 @@ const WORKER_CODES: Record<string, { message: string; retryable: boolean }> = {
   CALENDAR_NOT_CONNECTED: { message: "Google Calendar isn't connected.", retryable: false },
   CALENDAR_RECONNECT_REQUIRED: { message: 'Reconnect Google Calendar to keep syncing.', retryable: false },
   CALENDAR_UPSTREAM_ERROR: { message: "Google Calendar didn't respond. Try again.", retryable: true },
+  CALENDAR_NOT_CONFIGURED: { message: "Google Calendar isn't set up yet.", retryable: false },
   INTERNAL_ERROR: { message: copy.errors.generic, retryable: true },
   CONFLICT: { message: 'This changed on another device. Reload and try again.', retryable: true },
 };

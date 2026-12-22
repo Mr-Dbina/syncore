@@ -23,6 +23,8 @@ import {
   TextField,
 } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { deleteTaskWithEvent } from '@/features/calendar/calendarSyncService';
+import { SyncCard } from '@/features/calendar/SyncCard';
 import { projectTint } from '@/features/projects/projectTint';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { useFocusLoad } from '@/features/tasks/hooks';
@@ -40,9 +42,10 @@ import {
   toggleSubtask,
   validateSubtaskInput,
 } from '@/features/tasks/taskRules';
-import { deleteTask, getTask, newSubtaskId, saveChecklist } from '@/features/tasks/taskService';
+import { getTask, newSubtaskId, saveChecklist } from '@/features/tasks/taskService';
 import { copy, copyText, fmt } from '@/lib/copy';
 import { formatDueDate, formatDueTime, isOverdue } from '@/lib/dates';
+import { toAppError } from '@/lib/errors';
 import { radius, spacing, useTheme } from '@/theme';
 import type { Subtask, Task, TaskPriority } from '@/types/domain';
 
@@ -192,12 +195,13 @@ export default function TaskDetailScreen() {
     setDeleting(true);
     setDeleteError(null);
     try {
-      await deleteTask(user.uid, task.id);
+      await deleteTaskWithEvent(user.uid, task);
       setConfirmDelete(false);
       toast.show(copy.toast.taskDeleted);
       router.back();
-    } catch {
-      setDeleteError(copy.task.deleteFailed);
+    } catch (caught) {
+      const code = toAppError(caught).code;
+      setDeleteError(code.startsWith('CALENDAR_') ? copy.gcal.sync.deleteFailed : copy.task.deleteFailed);
       setDeleting(false);
     }
   };
@@ -384,6 +388,7 @@ export default function TaskDetailScreen() {
             {copy.task.detail.subtaskLimit}
           </AppText>
         ) : null}
+        <SyncCard task={task} onChange={(next) => loaded.setData(() => next)} />
         <AppButton
           label={copy.task.deleteAction}
           variant="ghost"

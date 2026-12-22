@@ -1,7 +1,9 @@
 import {
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendPasswordResetEmail,
   signInWithCredential,
   signInWithEmailAndPassword,
@@ -35,6 +37,9 @@ export interface AuthContextValue {
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   retryProfile: () => Promise<void>;
+  // Account deletion: password for email accounts, Google bridge otherwise. Resolves false if Google was cancelled.
+  reauthenticate: (password?: string) => Promise<boolean>;
+  cancelGoogle: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -248,6 +253,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const reauthenticate = useCallback(async (password?: string): Promise<boolean> => {
+    const current = auth.currentUser;
+    if (!current) throw new AppError('UNAUTHORIZED', 'Session expired. Sign in again.');
+    const attempt = ++googleAttemptRef.current;
+    try {
+      if (password !== undefined) {
+        await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email ?? '', password));
+        return true;
+      }
+      const { url, state } = await startGoogleBridge();
+      await Linking.openURL(url);
+      const idToken = await pollGoogleBridge(state, { isCancelled: () => googleAttemptRef.current !== attempt });
+      await reauthenticateWithCredential(current, GoogleAuthProvider.credential(idToken));
+      return true;
+    } catch (error) {
+      const mapped = toAppError(error);
+      if (mapped.code === 'GOOGLE_CANCELLED') return false;
+      throw mapped;
+    }
+  }, []);
+
+  const cancelGoogle = useCallback(() => {
+    googleAttemptRef.current += 1;
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -261,6 +291,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOut,
       refreshProfile,
       retryProfile,
+      reauthenticate,
+      cancelGoogle,
     }),
     [
       user,
@@ -274,6 +306,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signOut,
       refreshProfile,
       retryProfile,
+      reauthenticate,
+      cancelGoogle,
     ],
   );
 

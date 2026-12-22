@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +8,7 @@ import { BottomSheet, useToast } from '@/components/overlays';
 import { AppButton, AppText, Card, ScreenHeader, SegmentedControl, TextField } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { updateDisplayName, validateDisplayName } from '@/features/auth/profileService';
+import { CalendarSettingsCard } from '@/features/calendar/CalendarSettingsCard';
 import { clearSampleData, loadSampleData } from '@/features/dev/sampleData';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { copy, copyText, fmt } from '@/lib/copy';
@@ -24,6 +26,7 @@ export default function SettingsScreen() {
   const { user, profile, signOut, refreshProfile } = useAuth();
   const { reload } = useProjects();
   const toast = useToast();
+  const router = useRouter();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [nameOpen, setNameOpen] = useState(false);
@@ -130,6 +133,11 @@ export default function SettingsScreen() {
         </Card>
 
         <AppText variant="label" muted accessibilityRole="header">
+          {copy.gcal.settingsTitle}
+        </AppText>
+        <CalendarSettingsCard />
+
+        <AppText variant="label" muted accessibilityRole="header">
           {copy.settings.account}
         </AppText>
         <Card style={styles.card}>
@@ -145,6 +153,13 @@ export default function SettingsScreen() {
               {signOutError}
             </AppText>
           ) : null}
+          <AppButton
+            label={copy.settings.deleteAccount}
+            variant="ghost"
+            icon="trash-outline"
+            disabled={signingOut}
+            onPress={() => router.push('/delete-account')}
+          />
         </Card>
 
         <AppText variant="label" muted accessibilityRole="header">
