@@ -119,7 +119,7 @@ export const answers = [1, 2, 3, 4, 5].map((n) => ({ questionId: `q${n}`, prompt
 export async function expectReturnsToApp(response: Response, page: string) {
   const script = /<script>(.*?)<\/script>/s.exec(page)?.[1] ?? '';
   expect(script).toBe("window.location.href='syncore://'");
-  expect(page).toMatch(/<a href="syncore:\/\/"[^>]*>Return to Syncore<\/a>/);
+  expect(page).toMatch(/<a href="syncore:\/\/"[^>]*>Return to Luca<\/a>/);
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(script));
   const hash = btoa(String.fromCharCode(...new Uint8Array(digest)));
   expect(response.headers.get('Content-Security-Policy')).toBe(

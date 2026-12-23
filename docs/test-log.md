@@ -113,7 +113,7 @@ Use a throwaway email account for steps 7 to 9.
 | # | Step | Expected | Result | Date / device |
 |---|---|---|---|---|
 | 1 | Settings > Notifications, turn on Task reminders | Android asks for permission; status text says reminders are on | Pending | |
-| 2 | Send test notification | "Syncore reminders work" appears | Pending | |
+| 2 | Send test notification | "Luca reminders work" appears | Pending | |
 | 3 | Allow exact times (if shown), then a task due in 3 minutes; lock the phone | Notification at that minute; tapping it opens the task | Pending | |
 | 4 | Move another task's time later, then tick a third one before it is due | Only the new time fires; the ticked task stays silent | Pending | |
 | 5 | Delete a task before its due time | No notification | Pending | |

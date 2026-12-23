@@ -1,6 +1,6 @@
 const app = {
-  name: 'Syncore',
-  dogLabel: 'Syncore dog',
+  name: 'Luca',
+  dogLabel: 'Luca dog',
 } as const;
 
 const action = {
@@ -333,12 +333,12 @@ const settings = {
     toggle: 'Task reminders',
     on: 'You get a notification when a task with a due time is due.',
     off: 'Turn on to get a notification when a task with a due time is due.',
-    blocked: 'Notifications are blocked for Syncore in your phone settings.',
+    blocked: 'Notifications are blocked for Luca in your phone settings.',
     openSettings: 'Open phone settings',
     inexact: 'Your phone may deliver reminders a few minutes late.',
     allowExact: 'Allow exact times',
     test: 'Send test notification',
-    testTitle: 'Syncore reminders work',
+    testTitle: 'Luca reminders work',
     testBody: 'You will get one like this when a task is due.',
     failed: "Couldn't update reminders. Try again.",
     channel: 'Task reminders',
@@ -349,18 +349,18 @@ const settings = {
   signingOut: 'Signing out...',
   deleteAccount: 'Delete account',
   about: 'About',
-  version: 'Syncore {version}',
+  version: 'Luca {version}',
   aiDataLink: 'How AI uses your data',
   privacyLink: 'Privacy',
   aiDataBody: [
     'AI only runs when you tap "Yes, break it down" on a task.',
-    "Then this task's title, notes, priority, due date, and your five answers are sent through Syncore's server to the AI service to write questions and a checklist.",
-    "Nothing is sent when you say no. Syncore doesn't use your tasks to train AI, and the AI service doesn't keep them for Syncore.",
+    "Then this task's title, notes, priority, due date, and your five answers are sent through Luca's server to the AI service to write questions and a checklist.",
+    "Nothing is sent when you say no. Luca doesn't use your tasks to train AI, and the AI service doesn't keep them for Luca.",
   ],
   privacyBody: [
-    'Syncore stores your name, email, projects, and tasks in your own private space. Only you can read them.',
+    'Luca stores your name, email, projects, and tasks in your own private space. Only you can read them.',
     'Reminders are scheduled on this phone. They are not sent through a server.',
-    'Syncore has no ads and no analytics. Deleting your account removes your data.',
+    'Luca has no ads and no analytics. Deleting your account removes your data.',
   ],
   dev: {
     title: 'Developer tools',
@@ -374,7 +374,7 @@ const settings = {
 } as const;
 
 const deleteAccount = {
-  title: 'Delete your Syncore account?',
+  title: 'Delete your Luca account?',
   bodyIntro: 'This permanently deletes:',
   items: ['Your profile, projects, and tasks', 'Your sign-in account'],
   irreversible: "This can't be undone.",
@@ -468,7 +468,7 @@ const auth = {
   profileError: {
     title: "Couldn't load your profile.",
   },
-  loading: 'Loading Syncore',
+  loading: 'Loading Luca',
 } as const;
 
 const validation = validationAll;

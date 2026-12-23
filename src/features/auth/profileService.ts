@@ -14,7 +14,7 @@ function mapProfile(data: Record<string, unknown>): UserProfile {
 }
 
 export function defaultDisplayName(name: string | null | undefined, email: string): string {
-  const candidate = (name ?? '').trim() || email.split('@')[0] || 'Syncore user';
+  const candidate = (name ?? '').trim() || email.split('@')[0] || 'Luca user';
   return candidate.slice(0, 80);
 }
 

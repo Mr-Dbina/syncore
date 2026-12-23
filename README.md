@@ -1,4 +1,4 @@
-# Syncore
+# Luca
 
 Personal to-do app that uses AI to turn vague tasks into prioritized subtask checklists. Built with Expo (React Native + TypeScript), Firebase Auth + Cloud Firestore, a Cloudflare Worker AI proxy, Groq, and local phone reminders.
 

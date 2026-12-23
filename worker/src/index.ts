@@ -132,7 +132,7 @@ export function createApp(options: AppOptions = {}) {
       return c.html(CALLBACK_HTML.expired, 400, { 'Content-Security-Policy': CSP });
     }
     if (record.status !== 'pending') {
-      return c.html(htmlPage('This link was already used.', 'Return to the Syncore app.'), 400, {
+      return c.html(htmlPage('This link was already used.', 'Return to the Luca app.'), 400, {
         'Content-Security-Policy': CSP,
       });
     }
