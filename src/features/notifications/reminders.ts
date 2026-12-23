@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 
 import { copy } from '@/lib/copy';
 import { dueDateTime } from '@/lib/dates';
@@ -48,7 +49,7 @@ async function isEnabled(): Promise<boolean> {
 async function prepareChannel(): Promise<void> {
   await Notifications.setNotificationChannelAsync(CHANNEL, {
     name: copy.settings.notifications.channel,
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
   });
 }
 
