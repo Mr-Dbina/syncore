@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -33,7 +33,8 @@ function groupTitle(group: DateGroup): string {
 export default function AllTasksScreen() {
   const { colors } = useTheme();
   const router = useRouter();
-  const [filter, setFilter] = useState<StatusFilter>('all');
+  const { status } = useLocalSearchParams<{ status?: string }>();
+  const [filter, setFilter] = useState<StatusFilter>(FILTERS.find((value) => value === status) ?? 'all');
   const today = todayLocalDate();
   const loaded = useFocusLoad((uid) => listTasks(uid, { status: filter }), [filter]);
   const { setData } = loaded;

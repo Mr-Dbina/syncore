@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 
 import { copy } from '@/lib/copy';
 import { useTheme } from '@/theme';
@@ -36,6 +37,7 @@ function NavButton({
   selected,
   onPress,
   icon,
+  raised = false,
   children,
 }: {
   motion: Motion;
@@ -44,6 +46,7 @@ function NavButton({
   selected?: boolean;
   onPress: () => void;
   icon: ReactNode;
+  raised?: boolean;
   children?: ReactNode;
 }) {
   const progress = useSharedValue(0);
@@ -58,7 +61,7 @@ function NavButton({
         progress.set(withTiming(1, { duration: MOTION_MS[motion] }));
         onPress();
       }}
-      style={styles.slot}
+      style={[styles.slot, raised ? styles.raised : styles.tab]}
     >
       <Animated.View style={style}>{icon}</Animated.View>
       {children}
@@ -75,10 +78,29 @@ const TAB_META: Record<string, { label: string; icon: IconName; activeIcon: Icon
 };
 
 const TAB_HEIGHT = 64;
+const ADD_SIZE = 52;
+// How far the add button rises above the bar.
+const RAISE = 18;
+const NOTCH_DEPTH = 40;
+const NOTCH_HALF = 46;
+const NOTCH_BEND = 34;
+
+// The bar's outline with a smooth dip in the middle. Runs 1 px past the sides so only the top edge shows a line.
+function notchPath(width: number, height: number): string {
+  const mid = width / 2;
+  return [
+    `M-1 0.5H${mid - NOTCH_HALF}`,
+    `C${mid - NOTCH_BEND} 0.5 ${mid - NOTCH_BEND} ${NOTCH_DEPTH} ${mid} ${NOTCH_DEPTH}`,
+    `S${mid + NOTCH_BEND} 0.5 ${mid + NOTCH_HALF} 0.5`,
+    `H${width + 1}V${height + 1}H-1Z`,
+  ].join('');
+}
 
 export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
   const { colors } = useTheme();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const barHeight = TAB_HEIGHT + insets.bottom;
 
   const renderTab = (routeKey: string, routeName: string, focused: boolean) => {
     const meta = TAB_META[routeName];
@@ -118,19 +140,25 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
 
   return (
     <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          paddingBottom: insets.bottom,
-          height: TAB_HEIGHT + insets.bottom,
-        },
-      ]}
+      testID="tab-bar"
+      pointerEvents="box-none"
+      style={[styles.container, { height: RAISE + barHeight, paddingBottom: insets.bottom }]}
     >
+      <View pointerEvents="none" style={[styles.bar, { height: barHeight, backgroundColor: colors.bg }]}>
+        <Svg width={width} height={barHeight}>
+          <Path
+            testID="tab-bar-notch"
+            d={notchPath(width, barHeight)}
+            fill={colors.surface}
+            stroke={colors.border}
+            strokeWidth={1}
+          />
+        </Svg>
+      </View>
       {firstHalf}
       <NavButton
         motion="pop"
+        raised
         label={copy.tab.addLabel}
         onPress={() => router.push('/new-task')}
         icon={
@@ -147,26 +175,28 @@ export function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 8,
+    // Overlaps the screen above. Android ignores touches outside a parent, so the bar itself must cover the raised part.
+    marginTop: -RAISE,
   },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   slot: {
     flex: 1,
-    minHeight: 44,
     alignItems: 'center',
-    justifyContent: 'center',
     gap: 2,
   },
+  tab: { marginTop: RAISE, justifyContent: 'center' },
+  raised: { justifyContent: 'flex-start' },
   label: {
     fontSize: 11,
     lineHeight: 14,
   },
   dot: { width: 3, height: 3, borderRadius: 1.5 },
   addButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: ADD_SIZE,
+    height: ADD_SIZE,
+    borderRadius: ADD_SIZE / 2,
+    boxShadow: '0 4px 10px rgba(0,0,0,0.3)',
     alignItems: 'center',
     justifyContent: 'center',
   },

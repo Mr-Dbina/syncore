@@ -20,13 +20,13 @@ export function priorityBar(task: Task, colors: ThemeColors): string {
   return { high: colors.danger, medium: colors.warning, low: colors.success }[task.priority];
 }
 
-// Dog handle, title, and date strip: the least the collapsed sheet can show and still be useful.
+// Dog handle, title, date strip, and room for the raised add button: the least the collapsed sheet can show.
 const MIN_PEEK = 160;
 const MAX_PEEK = 340;
 
 // How much of the sheet shows on Home while it is collapsed: whatever the cards above it leave free.
 export function schedulePeek(height: number, cardsBottom: number): number {
-  return Math.round(Math.max(MIN_PEEK, Math.min(MAX_PEEK, height - cardsBottom - spacing.md)));
+  return Math.round(Math.max(MIN_PEEK, Math.min(MAX_PEEK, height - cardsBottom - spacing.sm)));
 }
 
 function DateStrip({
@@ -261,11 +261,11 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 0,
   },
-  handle: { alignSelf: 'center', paddingTop: spacing.sm, paddingHorizontal: spacing.xxl },
+  handle: { alignSelf: 'center', paddingTop: spacing.xs, paddingHorizontal: spacing.xxl },
   titleRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm },
   strip: { flexGrow: 0 },
   days: { gap: spacing.sm, paddingHorizontal: spacing.lg },
-  day: { width: 52, minHeight: 60, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  day: { width: 52, minHeight: 52, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', gap: 2 },
   preview: { padding: spacing.lg, paddingTop: spacing.md, gap: spacing.sm },
   timeline: { padding: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.xs },
   list: { gap: spacing.sm, paddingBottom: spacing.md },

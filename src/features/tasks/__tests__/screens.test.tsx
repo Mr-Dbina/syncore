@@ -163,8 +163,8 @@ describe('TEST-10 Home', () => {
     expect(await screen.findByText(copy.today.empty.tasks)).toBeOnTheScreen();
   });
 
-  it('filters cards by chip and by search over titles and notes', async () => {
-    mockProjects.projects = [{ id: 'p1', name: 'School', updatedAt: new Date(2026, 11, 20) }];
+  it('shows open tasks without filter chips and searches titles and notes', async () => {
+    mockProjects.projects = [{ id: 'p1', name: 'School' }];
     home([
       makeTask({ title: 'Late report', dueDate: '2026-12-20' }),
       makeTask({ title: 'Call vet', notes: 'Ask about vaccine' }),
@@ -173,17 +173,13 @@ describe('TEST-10 Home', () => {
     const user = userEvent.setup();
     await render(<TodayScreen />, { wrapper: Providers });
     expect(await screen.findByRole('button', { name: /^Late report, Overdue/ })).toBeOnTheScreen();
-
-    await user.press(screen.getByRole('button', { name: copy.today.filter.notes }));
     expect(screen.getByText('Call vet')).toBeOnTheScreen();
-    expect(screen.queryByText('Standup')).toBeNull();
-    await user.press(screen.getByRole('button', { name: copy.today.filter.reminders }));
     expect(screen.getByText('Standup')).toBeOnTheScreen();
-    expect(screen.queryByText('Call vet')).toBeNull();
-    await user.press(screen.getByRole('button', { name: copy.today.filter.projects }));
-    expect(screen.getByRole('button', { name: /^School, Updated .*20/ })).toBeOnTheScreen();
+    for (const name of ['Tasks', 'Projects', 'Notes', 'Reminders', 'Schedule']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.queryByText('School')).toBeNull();
 
-    await user.press(screen.getByRole('button', { name: copy.today.filter.tasks }));
     await user.type(screen.getByLabelText(copy.today.search), 'VACCINE');
     expect(screen.getByText('Call vet')).toBeOnTheScreen();
     expect(screen.queryByText('Late report')).toBeNull();
@@ -191,25 +187,53 @@ describe('TEST-10 Home', () => {
     expect(screen.getByText(copy.today.empty.search)).toBeOnTheScreen();
   });
 
+  it("shows today's progress, updates it on completion, and opens the task lists", async () => {
+    const last = makeTask({ title: 'Last one', dueDate: '2026-12-31' });
+    home(
+      [last],
+      [
+        last,
+        makeTask({ dueDate: '2026-12-31', status: 'done' }),
+        makeTask({ dueDate: '2026-12-31', status: 'done' }),
+        makeTask({ dueDate: '2026-12-30' }),
+      ],
+    );
+    mockService.toggleAllSubtasks.mockResolvedValue({ task: { ...last, status: 'done' }, created: null });
+    const user = userEvent.setup();
+    await render(<TodayScreen />, { wrapper: Providers });
+    expect(await screen.findByText('66%')).toBeOnTheScreen();
+    expect(screen.getByText(copy.today.progress.headline.going)).toBeOnTheScreen();
+    await user.press(screen.getByRole('checkbox', { name: fmt(copy.task.markComplete, { title: 'Last one' }) }));
+    expect(await screen.findByText('100%')).toBeOnTheScreen();
+    expect(screen.getByText(copy.today.progress.headline.done)).toBeOnTheScreen();
+
+    await user.press(screen.getByRole('button', { name: copy.today.progress.view }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith('/tasks');
+    await user.press(screen.getByRole('button', { name: copy.action.more }));
+    await user.press(screen.getByRole('button', { name: copy.today.progress.viewCompleted }));
+    expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/tasks', params: { status: 'done' } });
+    expect(screen.queryByText(copy.today.progress.viewCompleted)).toBeNull();
+  });
+
   // Space between the status bar and the tab bar on common Android phones, from 360 x 640 to 412 x 915.
   it.each([
-    ['360 x 640, three-button navigation', 504],
-    ['360 x 640', 528],
-    ['360 x 800', 688],
-    ['412 x 915', 803],
-  ])('keeps the whole task card above the collapsed Schedule on %s', async (_phone, stage) => {
+    ['360 x 640, three-button navigation', 504, 208, 80],
+    ['360 x 640', 528, 208, 80],
+    ['360 x 800', 688, 240, 112],
+    ['412 x 915', 803, 240, 112],
+  ])('keeps the whole task card above the collapsed Schedule on %s', async (_phone, stage, top, cardHeight) => {
     home([makeTask({ title: 'Report', dueDate: '2026-12-31', updatedAt: new Date(2026, 11, 30) })]);
     await render(<TodayScreen />, { wrapper: Providers });
     const card = await screen.findByRole('button', { name: /^Report, .*, Updated/ });
     const layout = (y: number, height: number) => ({ nativeEvent: { layout: { x: 0, y, width: 360, height } } });
     await fireEvent(screen.getByTestId('home-stage'), 'layout', layout(0, stage));
-    // Header, search, and chips end at 180; the section header and card add 156.
-    await fireEvent(screen.getByTestId('home-cards'), 'layout', layout(180, 156));
-    expect(StyleSheet.flatten(card.props.style).minHeight).toBe(112);
-    expect(sheetOffset()).toBeGreaterThanOrEqual(336);
+    // `top` is where the header, search, and progress card end; the section header adds 44.
+    await fireEvent(screen.getByTestId('home-cards'), 'layout', layout(top, 44 + cardHeight));
+    expect(StyleSheet.flatten(card.props.style).minHeight).toBe(cardHeight);
+    expect(sheetOffset()).toBeGreaterThanOrEqual(top + 44 + cardHeight);
     expect(stage - sheetOffset()).toBeGreaterThanOrEqual(160);
     // Larger text pushes the cards down, and the sheet follows while there is room.
-    await fireEvent(screen.getByTestId('home-cards'), 'layout', layout(190, stage - 160 - 12 - 190));
+    await fireEvent(screen.getByTestId('home-cards'), 'layout', layout(top, stage - 160 - 8 - top));
     expect(sheetOffset()).toBe(stage - 160);
   });
 
@@ -236,7 +260,7 @@ describe('TEST-10 Home', () => {
     expect(screen.queryByText('11:00 AM')).toBeNull();
     await waitFor(() => expect(sheetOffset()).toBeCloseTo(collapsed, 0));
 
-    await user.press(screen.getByRole('button', { name: copy.today.schedule }));
+    await user.press(handle(copy.schedule.open));
     expect(screen.getByText('11:00 AM')).toBeOnTheScreen();
     await act(async () => back());
     expect(screen.queryByText('11:00 AM')).toBeNull();
@@ -311,6 +335,14 @@ describe('TEST-10 All Tasks', () => {
     expect(await screen.findByText(copy.tasks.empty.done.title)).toBeOnTheScreen();
     expect(mockService.listTasks).toHaveBeenLastCalledWith('alice', { status: 'done' });
     expect(screen.getByRole('button', { name: copy.tasks.filter.done })).toBeSelected();
+  });
+
+  it('opens on the filter from the link', async () => {
+    mockParams = { status: 'done' };
+    mockService.listTasks.mockResolvedValue({ tasks: [], truncated: false });
+    await render(<AllTasksScreen />, { wrapper: Providers });
+    expect(await screen.findByText(copy.tasks.empty.done.title)).toBeOnTheScreen();
+    expect(mockService.listTasks).toHaveBeenLastCalledWith('alice', { status: 'done' });
   });
 
   it('shows the 100-task limit banner', async () => {

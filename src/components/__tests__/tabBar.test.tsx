@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
+import { StyleSheet } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
 
 import { motionTransform, TabBar, type Motion } from '@/components/TabBar';
@@ -45,6 +46,19 @@ it.each<[Motion, object, object]>([
   expect(motionTransform(motion, 0)).toEqual([start]);
   expect(motionTransform(motion, 1)).toEqual([end]);
   expect([[start], [end]]).not.toContainEqual(motionTransform(motion, 0.4));
+});
+
+it('cuts a centered notch and raises the bar over the screen without covering its touches', async () => {
+  await render(<TabBar {...props} insets={{ ...props.insets, bottom: 48 }} />, { wrapper: ThemeProvider });
+  // Jest's window is 750 wide, so the notch bottom sits at x = 375.
+  expect(screen.getByTestId('tab-bar-notch').props.d).toContain(' 375 40S');
+  const bar = screen.getByTestId('tab-bar');
+  expect(bar.props.pointerEvents).toBe('box-none');
+  // 64 of bar plus the system inset stay in the layout; the other 18 overlap the screen.
+  const style = StyleSheet.flatten(bar.props.style);
+  expect(style.height + style.marginTop).toBe(64 + 48);
+  expect(style.marginTop).toBe(-18);
+  expect(style.paddingBottom).toBe(48);
 });
 
 it('still navigates on tap', async () => {

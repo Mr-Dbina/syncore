@@ -1,6 +1,7 @@
 import {
   buildMonthGrid,
   buildTimeline,
+  dailyProgress,
   greetingKey,
   groupByDueDate,
   mergeTaskLists,
@@ -106,6 +107,24 @@ describe('calendar helpers (TEST-11)', () => {
     const agenda = splitAgenda([late, anyLow, early, anyHigh]);
     expect(agenda.timed.map((t) => t.id)).toEqual([early.id, late.id]);
     expect(agenda.anytime.map((t) => t.id)).toEqual([anyHigh.id, anyLow.id]);
+  });
+});
+
+describe('dailyProgress', () => {
+  it.each([
+    [0, 0, 0, 'none'],
+    [0, 3, 0, 'start'],
+    [1, 3, 33, 'going'],
+    [79, 100, 79, 'going'],
+    [4, 5, 80, 'almost'],
+    [299, 300, 99, 'almost'],
+    [1, 300, 0, 'going'],
+    [2, 2, 100, 'done'],
+  ])('%i of %i is %i%% and "%s"', (done, total, percent, state) => {
+    const tasks = Array.from({ length: total }, (_, index) => ({
+      status: index < done ? ('done' as const) : ('in_progress' as const),
+    }));
+    expect(dailyProgress(tasks)).toEqual({ done, total, percent, state });
   });
 });
 

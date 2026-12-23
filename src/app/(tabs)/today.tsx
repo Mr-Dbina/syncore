@@ -13,19 +13,9 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import {
-  AppButton,
-  AppText,
-  ErrorState,
-  FilterChip,
-  IconButton,
-  SectionHeader,
-  Skeleton,
-  SkeletonBlock,
-} from '@/components/ui';
+import { AppButton, AppText, ErrorState, IconButton, SectionHeader, Skeleton, SkeletonBlock } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthProvider';
-import { useProjects } from '@/features/projects/ProjectsProvider';
-import { projectTint } from '@/features/projects/projectTint';
+import { DailyProgressCard } from '@/features/tasks/DailyProgressCard';
 import { replaceTask, useFocusLoad, useToggleTask } from '@/features/tasks/hooks';
 import { priorityBar, schedulePeek, ScheduleSheet } from '@/features/tasks/ScheduleSheet';
 import { greetingKey, matchesSearch } from '@/features/tasks/taskLists';
@@ -35,21 +25,15 @@ import { addDays, formatDueDate, formatDueTime, formatUpdated, isOverdue, todayL
 import { radius, spacing, textStyles, useTheme } from '@/theme';
 import type { Task } from '@/types/domain';
 
-type Filter = keyof typeof copy.today.filter;
-const FILTERS = Object.keys(copy.today.filter) as Filter[];
-
 // The date strip starts two days back so today is visible without scrolling.
 const DAYS_BACK = 2;
 const DAYS_SHOWN = 14;
 
 // Where the cards end at the default font size. Used until the real position is measured.
-const CARDS_BOTTOM = 336;
+const CARDS_BOTTOM = 396;
 
-const FILTER_TASKS: Record<Exclude<Filter, 'projects'>, (task: Task) => boolean> = {
-  tasks: () => true,
-  notes: (task) => task.notes.trim().length > 0,
-  reminders: (task) => task.dueTime !== null,
-};
+// Below this height the full-size header and cards would not fit above the collapsed Schedule.
+const COMPACT_HEIGHT = 580;
 
 function firstName(name: string | undefined): string {
   return (name ?? '').trim().split(/\s+/)[0] ?? '';
@@ -60,12 +44,14 @@ function HomeCard({
   bar,
   lines,
   danger = false,
+  compact,
   onPress,
 }: {
   title: string;
   bar: string;
   lines: string[];
   danger?: boolean;
+  compact: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
@@ -76,12 +62,13 @@ function HomeCard({
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
+        compact && styles.cardCompact,
         { backgroundColor: pressed ? colors.surface2 : colors.surface, borderColor: colors.border },
       ]}
     >
       <View style={[styles.cardBar, { backgroundColor: bar }]} />
       <View style={styles.cardBody}>
-        <AppText variant="h3" numberOfLines={2} style={styles.flex}>
+        <AppText variant="h3" numberOfLines={compact ? 1 : 2} style={styles.flex}>
           {title}
         </AppText>
         {lines.map((line, index) => (
@@ -100,16 +87,15 @@ function HomeCard({
 }
 
 export default function TodayScreen() {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const router = useRouter();
   const { profile } = useAuth();
-  const { projects } = useProjects();
   const window = useWindowDimensions();
   const [height, setHeight] = useState(window.height);
+  const compact = height < COMPACT_HEIGHT;
   const [cardsBottom, setCardsBottom] = useState(CARDS_BOTTOM);
   const peek = schedulePeek(height, cardsBottom);
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<Filter>('tasks');
   const today = todayLocalDate();
   const [selected, setSelected] = useState(today);
   const [expanded, setExpanded] = useState(false);
@@ -146,64 +132,52 @@ export default function TodayScreen() {
   const updated = (date: Date | null | undefined) =>
     date ? [fmt(copy.today.updated, { when: formatUpdated(date, today) })] : [];
 
-  const cards =
-    filter === 'projects'
-      ? projects
-          .filter((project) => matchesSearch(search, project.name))
-          .map((project) => (
-            <HomeCard
-              key={project.id}
-              title={project.name}
-              bar={projectTint(project.id, scheme).ink}
-              lines={updated(project.updatedAt)}
-              onPress={() => router.push({ pathname: '/project/[id]', params: { id: project.id } })}
-            />
-          ))
-      : (data?.open ?? [])
-          .filter((task) => task.status !== 'done' && FILTER_TASKS[filter](task))
-          .filter((task) => matchesSearch(search, task.title, task.notes))
-          .map((task) => {
-            const overdue = isOverdue(task, today);
-            const due = task.dueDate
-              ? formatDueDate(task.dueDate) + (task.dueTime ? ` · ${formatDueTime(task.dueTime)}` : '')
-              : copy.tasks.group.noDate;
-            return (
-              <HomeCard
-                key={task.id}
-                title={task.title}
-                bar={priorityBar(task, colors)}
-                danger={overdue}
-                lines={[overdue ? `${copy.tasks.overdueMarker} · ${due}` : due, ...updated(task.updatedAt)]}
-                onPress={() => open(task)}
-              />
-            );
-          });
+  const cards = (data?.open ?? [])
+    .filter((task) => task.status !== 'done' && matchesSearch(search, task.title, task.notes))
+    .map((task) => {
+      const overdue = isOverdue(task, today);
+      const due = task.dueDate
+        ? formatDueDate(task.dueDate) + (task.dueTime ? ` · ${formatDueTime(task.dueTime)}` : '')
+        : copy.tasks.group.noDate;
+      return (
+        <HomeCard
+          key={task.id}
+          title={task.title}
+          bar={priorityBar(task, colors)}
+          danger={overdue}
+          compact={compact}
+          lines={[overdue ? `${copy.tasks.overdueMarker} · ${due}` : due, ...updated(task.updatedAt)]}
+          onPress={() => open(task)}
+        />
+      );
+    });
 
   let body;
   if (loaded.status === 'loading' && !data) {
     body = (
       <Skeleton label={copy.today.loading}>
-        <SkeletonBlock height={112} />
+        <SkeletonBlock height={compact ? 96 : 116} />
+        <SkeletonBlock height={compact ? 80 : 112} />
       </Skeleton>
     );
   } else if (loaded.status === 'error' && !data) {
     body = <ErrorState title={copy.today.errorTitle} body={copy.today.errorBody} onRetry={() => void loaded.retry()} />;
   } else {
-    const seeAll = filter === 'projects' ? 'projects' : 'tasks';
     body = (
       <View
         testID="home-cards"
+        style={styles.tasks}
         onLayout={({ nativeEvent: { layout } }) => {
-          // Only cards move the sheet, so it does not jump between filters.
+          // Only cards move the sheet, so it does not jump while searching.
           if (cards.length > 0) setCardsBottom(layout.y + layout.height);
         }}
       >
         <SectionHeader
-          title={copy.today.filter[filter]}
+          title={copy.today.tasks}
           count={cards.length}
           actionLabel={copy.today.seeAll}
-          actionA11y={copy.today.seeAllLabel[seeAll]}
-          onAction={() => (seeAll === 'projects' ? router.navigate('/projects') : router.push('/tasks'))}
+          actionA11y={copy.today.seeAllLabel}
+          onAction={() => router.push('/tasks')}
         />
         {cards.length > 0 ? (
           <ScrollView
@@ -218,12 +192,13 @@ export default function TodayScreen() {
         ) : (
           <View style={styles.empty}>
             <AppText variant="body" muted>
-              {search.trim() ? copy.today.empty.search : copy.today.empty[filter]}
+              {search.trim() ? copy.today.empty.search : copy.today.empty.tasks}
             </AppText>
-            {filter === 'tasks' && !search.trim() ? (
+            {!search.trim() ? (
               <AppButton
                 label={copy.action.addTask}
                 variant="secondary"
+                compact
                 icon="add"
                 onPress={() => router.push('/new-task')}
               />
@@ -242,7 +217,10 @@ export default function TodayScreen() {
           accessibilityElementsHidden={expanded}
           importantForAccessibility={expanded ? 'no-hide-descendants' : 'auto'}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.content, { paddingBottom: peek + spacing.lg }]}
+          contentContainerStyle={[
+            styles.content,
+            { paddingTop: compact ? spacing.xs : spacing.sm, paddingBottom: peek + spacing.lg },
+          ]}
           refreshControl={
             <RefreshControl
               refreshing={loaded.refreshing}
@@ -263,7 +241,7 @@ export default function TodayScreen() {
                 </AppText>
               </View>
               {name ? (
-                <AppText variant="h1" accessibilityRole="header" numberOfLines={1}>
+                <AppText variant={compact ? 'h2' : 'h1'} accessibilityRole="header" numberOfLines={1}>
                   {name}
                 </AppText>
               ) : null}
@@ -292,24 +270,15 @@ export default function TodayScreen() {
             ) : null}
           </View>
 
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            accessibilityLabel={copy.today.filterGroup}
-            style={styles.bleed}
-            contentContainerStyle={styles.row}
-          >
-            {FILTERS.map((value) => (
-              <FilterChip
-                key={value}
-                label={copy.today.filter[value]}
-                selected={filter === value}
-                onPress={() => setFilter(value)}
-              />
-            ))}
-            <FilterChip label={copy.today.schedule} selected={expanded} onPress={() => setExpanded(true)} />
-          </ScrollView>
+          {data ? (
+            <DailyProgressCard
+              tasks={data.scheduled.filter((task) => task.dueDate === today)}
+              compact={compact}
+              onViewTasks={() => router.push('/tasks')}
+              onViewCompleted={() => router.push({ pathname: '/tasks', params: { status: 'done' } })}
+              onAddTask={() => router.push('/new-task')}
+            />
+          ) : null}
           {body}
         </ScrollView>
         <ScheduleSheet
@@ -333,7 +302,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   flex: { flex: 1 },
   stage: { flex: 1, overflow: 'hidden' },
-  content: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm, gap: spacing.sm },
+  content: { paddingHorizontal: spacing.lg, gap: spacing.sm },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   greeting: { flexDirection: 'row', gap: spacing.sm },
   date: { flexShrink: 1 },
@@ -341,12 +310,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 48,
     paddingLeft: spacing.md,
     borderRadius: radius.lg,
     borderWidth: 1,
   },
-  searchInput: { flex: 1, minHeight: 48, paddingVertical: 0 },
+  searchInput: { flex: 1, minHeight: 44, paddingVertical: 0 },
+  // The section header's 44 pt row already has space above its text.
+  tasks: { marginTop: -spacing.sm },
   bleed: { marginHorizontal: -spacing.lg },
   row: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   card: {
@@ -358,7 +328,8 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.md,
   },
+  cardCompact: { minHeight: 80, padding: spacing.sm },
   cardBar: { width: 4, borderRadius: 2 },
   cardBody: { flex: 1, gap: spacing.xs },
-  empty: { gap: spacing.md },
+  empty: { gap: spacing.sm },
 });

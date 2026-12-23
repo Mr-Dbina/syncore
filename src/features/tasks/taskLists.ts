@@ -57,6 +57,22 @@ export function countByProject(tasks: Pick<Task, 'status'>[]): { done: number; t
   return { done: tasks.filter((task) => task.status === 'done').length, total: tasks.length };
 }
 
+export type ProgressState = 'none' | 'start' | 'going' | 'almost' | 'done';
+
+const ALMOST_DONE = 80;
+
+// Rounds down, so 100% always means every task is done.
+export function dailyProgress(tasks: Pick<Task, 'status'>[]) {
+  const { done, total } = countByProject(tasks);
+  const percent = total > 0 ? Math.floor((done / total) * 100) : 0;
+  let state: ProgressState = 'going';
+  if (total === 0) state = 'none';
+  else if (done === 0) state = 'start';
+  else if (done === total) state = 'done';
+  else if (percent >= ALMOST_DONE) state = 'almost';
+  return { done, total, percent, state };
+}
+
 export interface MonthCell {
   date: string | null;
   day: number | null;
