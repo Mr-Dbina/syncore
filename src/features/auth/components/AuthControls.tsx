@@ -12,7 +12,6 @@ interface AuthFieldProps {
   error?: string | null;
   helper?: string;
   disabled?: boolean;
-  labelAsPlaceholder?: boolean;
   inputProps?: Omit<
     TextInputProps,
     'value' | 'onChangeText' | 'editable' | 'style' | 'accessibilityLabel' | 'placeholder' | 'placeholderTextColor'
@@ -31,7 +30,6 @@ export function AuthField({
   error,
   helper,
   disabled = false,
-  labelAsPlaceholder = false,
   inputProps,
   passwordToggle,
 }: AuthFieldProps) {
@@ -44,7 +42,7 @@ export function AuthField({
 
   return (
     <View style={styles.field}>
-      {labelAsPlaceholder ? null : <Text style={[styles.label, { color: colors.text }]}>{label}</Text>}
+      <Text style={[styles.label, { color: colors.text }]}>{label}</Text>
       <View
         style={[
           styles.inputWrap,
@@ -62,8 +60,6 @@ export function AuthField({
           onChangeText={onChangeText}
           onBlur={onBlur}
           editable={!disabled}
-          placeholder={labelAsPlaceholder ? label : undefined}
-          placeholderTextColor={colors.textMuted}
           style={[styles.input, { color: colors.text }, passwordToggle ? styles.inputWithToggle : null]}
         />
         {passwordToggle ? (
@@ -120,42 +116,6 @@ export function PrimaryButton({ label, onPress, pending = false, disabled = fals
     >
       {pending ? <ActivityIndicator size="small" color={colors.onBrand} /> : null}
       <Text style={[styles.primaryText, { color: colors.onBrand }]}>{shownLabel}</Text>
-    </Pressable>
-  );
-}
-
-interface GoogleButtonProps {
-  onPress: () => void;
-  pending?: boolean;
-  disabled?: boolean;
-}
-
-export function GoogleButton({ onPress, pending = false, disabled = false }: GoogleButtonProps) {
-  const { colors } = useTheme();
-  const inactive = pending || disabled;
-  const label = pending ? copy.auth.signIn.pending : copy.auth.signIn.google;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: inactive, busy: pending }}
-      disabled={inactive}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.google,
-        {
-          backgroundColor: colors.authBg,
-          borderColor: colors.borderStrong,
-          opacity: disabled ? 0.6 : pressed ? 0.85 : 1,
-        },
-      ]}
-    >
-      {pending ? (
-        <ActivityIndicator size="small" color={colors.text} />
-      ) : (
-        <Ionicons name="logo-google" size={20} color={colors.text} />
-      )}
-      <Text style={[styles.googleText, { color: colors.text }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -244,21 +204,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
   },
   primaryText: {
-    fontFamily: fonts.bold,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  google: {
-    minHeight: 52,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
-  },
-  googleText: {
     fontFamily: fonts.bold,
     fontSize: 16,
     fontWeight: '700',

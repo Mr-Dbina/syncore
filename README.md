@@ -17,7 +17,7 @@ Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 - Phases 1 to 8: code and automated checks complete (app 176 tests, Worker 100 tests, Firestore rules 6 tests). Worker deployed.
 - Waiting on the owner: Google OAuth client and its two Worker secrets, and the phone test script in `docs/test-log.md`.
 - Until the OAuth client exists, Google sign-in shows "Google sign-in isn't set up yet". Everything else works.
-- App icons and the login hero are derived from the owner's artwork in `assets/source/`.
+- App icons are derived from the owner's artwork in `assets/source/`.
 - Release checklist: [`docs/release-checklist.md`](docs/release-checklist.md).
 
 ## Prerequisites
@@ -115,7 +115,9 @@ worker/               Cloudflare Worker (Hono), currently GET /health only
 Done. If the artwork changes, regenerate the derived files at the same sizes.
 
 - `assets/source/dog-icon.png` (2048 x 2048, SHA-256 `45c890b2989a6ed378ae8945388656711f8419b1313e58bd9cbfd44a719839e8`): `icon.png` (1024), `adaptive-icon.png` (1024, artwork inside the center safe zone), `splash-icon.png` (1024, transparent), `dog-mark.png` (512, transparent), `favicon.png` (48).
-- `assets/source/dog-illustration.png` (780 x 1688 login design, SHA-256 `f1839b049f7b6910eaebc43ef3d6638d8436668e5d3f815c99e04de1131febfb`): `login-hero.png` (632, transparent crop of the dog and card).
+- `assets/source/dog-illustration.png` (780 x 1688 login design, SHA-256 `f1839b049f7b6910eaebc43ef3d6638d8436668e5d3f815c99e04de1131febfb`): `login-hero.png` (632, transparent crop of the dog and card). No longer used by the app.
+- Login screen: `login-dog.webp` (645 x 545) and `google-g.png` (96) come from the owner's `Syncore log in.html` design. Its font, Nunito, comes from `@expo-google-fonts/nunito`.
+- `notification-icon.png` (96, white on transparent): the Android status bar icon for reminders.
 
 ### 2. Firebase (Phase 2+)
 

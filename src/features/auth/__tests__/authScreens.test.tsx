@@ -1,4 +1,4 @@
-import { render, screen, userEvent } from '@testing-library/react-native';
+import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import ForgotPasswordScreen from '@/app/(auth)/forgot-password';
@@ -13,7 +13,8 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 const mockRouter = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: jest.fn(() => true) };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => true }));
+jest.mock('expo-font', () => ({ ...jest.requireActual('expo-font'), useFonts: () => [true, null] }));
 
 const mockAuth = {
   signInEmail: jest.fn(),
@@ -39,6 +40,13 @@ function deferred() {
 const button = (name: string) => screen.getByRole('button', { name });
 const field = (label: string) => screen.getByLabelText(label);
 
+async function openEmailForm() {
+  const user = userEvent.setup();
+  await render(<SignInScreen />, { wrapper: Providers });
+  await user.press(button(copy.auth.signIn.useEmail));
+  return user;
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
 });
@@ -49,16 +57,40 @@ describe('SCR-1 sign in', () => {
     await render(<SignInScreen />, { wrapper: Providers });
     expect(screen.getByRole('header', { name: 'I saved your spot!' })).toBeOnTheScreen();
     expect(screen.getByText('Log in and let’s fetch today’s tasks together.')).toBeOnTheScreen();
-    expect(button('Log in')).toBeOnTheScreen();
+    // Google first; the email form stays out of the way until asked for.
+    expect(screen.queryByRole('button', { name: 'Log in' })).toBeNull();
     await user.press(button('New here? Create an account'));
     expect(mockRouter.push).toHaveBeenLastCalledWith('/register');
+    await user.press(button(copy.auth.signIn.useEmail));
+    expect(button('Log in')).toBeOnTheScreen();
     await user.press(button(copy.auth.signIn.forgot));
     expect(mockRouter.push).toHaveBeenLastCalledWith('/forgot-password');
+    await user.press(button(copy.auth.signIn.hideEmail));
+    expect(screen.queryByLabelText(copy.auth.register.email)).toBeNull();
+  });
+
+  it('has a dog that reacts to pats, the focused field, and signing in', async () => {
+    const { dog } = copy.auth.signIn;
+    const gate = deferred();
+    mockAuth.signInEmail.mockReturnValueOnce(gate.promise);
+    const user = await openEmailForm();
+    await user.press(button(dog.pet));
+    expect(
+      screen.getByText(new RegExp(dog.petted.map((line) => line.replace('?', '\\?')).join('|'))),
+    ).toBeOnTheScreen();
+    expect(screen.getAllByText('♥', { includeHiddenElements: true })).toHaveLength(7);
+    await user.type(field(copy.auth.register.email), 'alice@example.com');
+    await fireEvent(field(copy.auth.register.password), 'focus');
+    expect(screen.getByText(dog.password)).toBeOnTheScreen();
+    await user.type(field(copy.auth.register.password), 'password1');
+    await user.press(button(copy.auth.signIn.submit));
+    expect(screen.getByText(dog.fetching)).toBeOnTheScreen();
+    gate.resolve();
+    expect(await screen.findByText(dog.hello)).toBeOnTheScreen();
   });
 
   it('shows validation errors and does not call sign in', async () => {
-    const user = userEvent.setup();
-    await render(<SignInScreen />, { wrapper: Providers });
+    const user = await openEmailForm();
     await user.press(button(copy.auth.signIn.submit));
     expect(screen.getByText(copy.validation.email)).toBeOnTheScreen();
     expect(screen.getByText(copy.validation.password)).toBeOnTheScreen();
@@ -66,8 +98,7 @@ describe('SCR-1 sign in', () => {
   });
 
   it('toggles password visibility', async () => {
-    const user = userEvent.setup();
-    await render(<SignInScreen />, { wrapper: Providers });
+    const user = await openEmailForm();
     expect(field(copy.auth.register.password)).toHaveProp('secureTextEntry', true);
     await user.press(button(copy.auth.signIn.showPassword));
     expect(button(copy.auth.signIn.hidePassword)).toBeOnTheScreen();
@@ -77,10 +108,9 @@ describe('SCR-1 sign in', () => {
   });
 
   it('disables controls while pending', async () => {
-    const user = userEvent.setup();
     const gate = deferred();
     mockAuth.signInEmail.mockReturnValueOnce(gate.promise);
-    await render(<SignInScreen />, { wrapper: Providers });
+    const user = await openEmailForm();
     await user.type(field(copy.auth.register.email), 'alice@example.com');
     await user.type(field(copy.auth.register.password), 'password1');
     await user.press(button(copy.auth.signIn.submit));
@@ -93,9 +123,8 @@ describe('SCR-1 sign in', () => {
   });
 
   it('shows the invalid credentials banner', async () => {
-    const user = userEvent.setup();
     mockAuth.signInEmail.mockRejectedValueOnce({ code: 'auth/invalid-credential' });
-    await render(<SignInScreen />, { wrapper: Providers });
+    const user = await openEmailForm();
     await user.type(field(copy.auth.register.email), 'alice@example.com');
     await user.type(field(copy.auth.register.password), 'password1');
     await user.press(button(copy.auth.signIn.submit));

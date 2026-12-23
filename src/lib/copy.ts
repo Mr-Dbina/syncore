@@ -426,6 +426,18 @@ const auth = {
     googleNotSetUp: "Google sign-in isn't set up yet. Use your email and password.",
     showPassword: 'Show password',
     hidePassword: 'Hide password',
+    show: 'Show',
+    hide: 'Hide',
+    useEmail: 'Use email instead',
+    hideEmail: 'Hide email login',
+    dog: {
+      pet: 'Pet the dog holding your checklist',
+      hello: 'Woof! You’re back!',
+      email: 'Ooh, who’s this?',
+      password: 'I’m not looking, promise.',
+      fetching: 'Yay! Fetching your tasks…',
+      petted: ['Hehe, that tickles!', 'I missed you!', 'One more pat?'],
+    },
   },
   register: {
     title: 'Create your account',

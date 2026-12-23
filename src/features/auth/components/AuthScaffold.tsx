@@ -1,52 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import {
-  Image,
-  KeyboardAvoidingView,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { copy } from '@/lib/copy';
 import { fonts, radius, spacing, typography, useTheme } from '@/theme';
 
-const heroImage = require('../../../../assets/login-hero.png');
-
-function AuthHero() {
-  const { colors } = useTheme();
-  const { width, height } = useWindowDimensions();
-  // Login.png proportions (316 pt circle on a 390 x 844 screen), smaller on short phones.
-  const size = Math.min(316, width * 0.81, height * 0.375);
-  return (
-    <View style={styles.hero}>
-      <Image
-        source={heroImage}
-        style={{ width: size, height: size }}
-        resizeMode="contain"
-        accessibilityIgnoresInvertColors
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      />
-      <Text accessibilityRole="header" style={[styles.headline, { color: colors.text }]}>
-        {copy.auth.signIn.title}
-      </Text>
-      <Text style={[styles.subtitle, { color: colors.brand }]}>{copy.auth.signIn.subtitle}</Text>
-    </View>
-  );
-}
-
 interface AuthScaffoldProps {
   children: ReactNode;
-  showHero?: boolean;
   onBack?: () => void;
 }
 
-export function AuthScaffold({ children, showHero = false, onBack }: AuthScaffoldProps) {
+export function AuthScaffold({ children, onBack }: AuthScaffoldProps) {
   const { colors } = useTheme();
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: colors.authBg }]} edges={['top', 'left', 'right', 'bottom']}>
@@ -68,7 +33,6 @@ export function AuthScaffold({ children, showHero = false, onBack }: AuthScaffol
               <Ionicons name="arrow-back" size={24} color={colors.text} />
             </Pressable>
           ) : null}
-          {showHero ? <AuthHero /> : null}
           <View style={styles.body}>{children}</View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -117,25 +81,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: -spacing.sm,
     marginBottom: spacing.sm,
-  },
-  hero: {
-    alignItems: 'center',
-    paddingBottom: spacing.xl,
-    gap: spacing.sm,
-  },
-  headline: {
-    fontFamily: fonts.bold,
-    fontSize: typography.display.size,
-    lineHeight: typography.display.lineHeight,
-    fontWeight: '700',
-    textAlign: 'center',
-    marginTop: spacing.lg,
-  },
-  subtitle: {
-    textAlign: 'center',
-    fontFamily: fonts.regular,
-    fontSize: typography.body.size,
-    lineHeight: typography.body.lineHeight,
   },
   body: {
     width: '100%',
