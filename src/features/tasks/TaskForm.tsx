@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { usePreventRemove, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { DateField } from '@/components/DateField';
 import { BottomSheet, ConfirmDialog } from '@/components/overlays';
-import { AppButton, AppText, FilterChip, IconButton, InlineBanner, SegmentedControl, TextField } from '@/components/ui';
+import { AppButton, AppText, IconButton, InlineBanner, SegmentedControl, TextField } from '@/components/ui';
 import { projectTint } from '@/features/projects/projectTint';
 import { useProjects } from '@/features/projects/ProjectsProvider';
 import { copy, copyText } from '@/lib/copy';
@@ -44,6 +44,94 @@ function same(a: TaskFormValues, b: TaskFormValues) {
   );
 }
 
+function SelectField({
+  label,
+  value,
+  icon,
+  onPress,
+  disabled,
+  dimmed = false,
+  helper,
+}: {
+  label: string;
+  value: string;
+  icon: ReactNode;
+  onPress: () => void;
+  disabled: boolean;
+  dimmed?: boolean;
+  helper?: string | null;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.field}>
+      <AppText variant="label">{label}</AppText>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${value}`}
+        accessibilityHint={helper ?? undefined}
+        accessibilityState={{ disabled }}
+        disabled={disabled}
+        onPress={() => {
+          Keyboard.dismiss();
+          onPress();
+        }}
+        style={[
+          styles.pickerRow,
+          { backgroundColor: colors.surface, borderColor: colors.borderStrong, opacity: dimmed ? 0.6 : 1 },
+        ]}
+      >
+        {icon}
+        <AppText variant="body" style={styles.flex} numberOfLines={1}>
+          {value}
+        </AppText>
+        <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
+      </Pressable>
+      {helper ? (
+        <AppText variant="bodySmall" muted>
+          {helper}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+function SelectOption({
+  label,
+  selected,
+  icon,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  icon?: ReactNode;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={[
+        styles.option,
+        {
+          borderColor: selected ? colors.accent : colors.border,
+          backgroundColor: selected ? colors.accentSoft : colors.surface,
+        },
+      ]}
+    >
+      {icon}
+      <AppText variant="body" style={styles.flex} numberOfLines={2}>
+        {label}
+      </AppText>
+      {selected ? <Ionicons name="checkmark" size={20} color={colors.accent} /> : null}
+    </Pressable>
+  );
+}
+
+const repeatLabel = (repeat: TaskRepeat | null) => (repeat ? copy.task.repeat[repeat] : copy.task.repeatNone);
+
 export function TaskForm({
   heading,
   initial,
@@ -70,6 +158,7 @@ export function TaskForm({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [repeatOpen, setRepeatOpen] = useState(false);
   const [discardRepeat, setDiscardRepeat] = useState<(() => void) | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -203,26 +292,17 @@ export function TaskForm({
             />
           </View>
           {canRepeat ? (
-            <View style={styles.field}>
-              <AppText variant="label">{copy.task.field.repeat}</AppText>
-              {values.dueDate ? (
-                <View style={styles.chips}>
-                  {[null, ...REPEATS].map((item) => (
-                    <FilterChip
-                      key={item ?? 'none'}
-                      label={item ? copy.task.repeat[item] : copy.task.repeatNone}
-                      selected={values.repeat === item}
-                      onPress={() => {
-                        if (!saving) set('repeat', item);
-                      }}
-                    />
-                  ))}
-                </View>
-              ) : null}
-              <AppText variant="bodySmall" muted>
-                {values.dueDate ? copy.task.field.repeatHelp : copy.task.field.timeNeedsDate}
-              </AppText>
-            </View>
+            <SelectField
+              label={copy.task.field.repeat}
+              value={repeatLabel(values.repeat)}
+              icon={<Ionicons name="repeat-outline" size={20} color={colors.textMuted} />}
+              onPress={() => setRepeatOpen(true)}
+              disabled={saving || !values.dueDate}
+              dimmed={!values.dueDate}
+              helper={
+                !values.dueDate ? copy.task.field.timeNeedsDate : values.repeat ? copy.task.field.repeatHelp : null
+              }
+            />
           ) : null}
           <SegmentedControl
             label={copy.task.field.priority}
@@ -231,26 +311,19 @@ export function TaskForm({
             onChange={(value) => set('priority', value)}
             disabled={saving}
           />
-          <View style={styles.field}>
-            <AppText variant="label">{copy.task.field.project}</AppText>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${copy.task.field.project}, ${project?.name ?? copy.task.projectNone}`}
-              disabled={saving}
-              onPress={() => setPickerOpen(true)}
-              style={[styles.pickerRow, { backgroundColor: colors.surface, borderColor: colors.borderStrong }]}
-            >
-              {project ? (
+          <SelectField
+            label={copy.task.field.project}
+            value={project?.name ?? copy.task.projectNone}
+            icon={
+              project ? (
                 <View style={[styles.dot, { backgroundColor: projectTint(project.id, scheme).ink }]} />
               ) : (
                 <Ionicons name="folder-open-outline" size={20} color={colors.textMuted} />
-              )}
-              <AppText variant="body" style={styles.flex} numberOfLines={1}>
-                {project?.name ?? copy.task.projectNone}
-              </AppText>
-              <Ionicons name="chevron-down" size={20} color={colors.textMuted} />
-            </Pressable>
-          </View>
+              )
+            }
+            onPress={() => setPickerOpen(true)}
+            disabled={saving}
+          />
           {otherError ? <InlineBanner tone="danger" text={otherError} /> : null}
           {saveError ? <InlineBanner tone="danger" text={saveError} /> : null}
           <AppButton label={saving ? copy.task.saving : submitLabel} onPress={() => void submit()} pending={saving} />
@@ -266,39 +339,39 @@ export function TaskForm({
         </ScrollView>
       </KeyboardAvoidingView>
 
+      <BottomSheet visible={repeatOpen} onDismiss={() => setRepeatOpen(false)} title={copy.task.field.repeat}>
+        {[null, ...REPEATS].map((item) => (
+          <SelectOption
+            key={item ?? 'none'}
+            label={repeatLabel(item)}
+            selected={values.repeat === item}
+            onPress={() => {
+              set('repeat', item);
+              setRepeatOpen(false);
+            }}
+          />
+        ))}
+      </BottomSheet>
+
       <BottomSheet visible={pickerOpen} onDismiss={() => setPickerOpen(false)} title={copy.project.pickerTitle}>
-        {[{ id: null as string | null, name: copy.task.projectNone }, ...projects].map((item) => {
-          const selected = values.projectId === item.id;
-          return (
-            <Pressable
-              key={item.id ?? 'none'}
-              accessibilityRole="radio"
-              accessibilityState={{ selected }}
-              accessibilityLabel={item.name}
-              onPress={() => {
-                set('projectId', item.id);
-                setPickerOpen(false);
-              }}
-              style={[
-                styles.option,
-                {
-                  borderColor: selected ? colors.accent : colors.border,
-                  backgroundColor: selected ? colors.accentSoft : colors.surface,
-                },
-              ]}
-            >
-              {item.id ? (
+        {[{ id: null as string | null, name: copy.task.projectNone }, ...projects].map((item) => (
+          <SelectOption
+            key={item.id ?? 'none'}
+            label={item.name}
+            selected={values.projectId === item.id}
+            icon={
+              item.id ? (
                 <View style={[styles.dot, { backgroundColor: projectTint(item.id, scheme).ink }]} />
               ) : (
                 <Ionicons name="remove-circle-outline" size={18} color={colors.textMuted} />
-              )}
-              <AppText variant="body" style={styles.flex} numberOfLines={2}>
-                {item.name}
-              </AppText>
-              {selected ? <Ionicons name="checkmark" size={20} color={colors.accent} /> : null}
-            </Pressable>
-          );
-        })}
+              )
+            }
+            onPress={() => {
+              set('projectId', item.id);
+              setPickerOpen(false);
+            }}
+          />
+        ))}
       </BottomSheet>
 
       <ConfirmDialog
@@ -342,7 +415,6 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxxl },
   dateRow: { flexDirection: 'row', gap: spacing.md },
   field: { gap: spacing.xs + 2 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm },
   pickerRow: {
     minHeight: 48,
     borderRadius: radius.md,

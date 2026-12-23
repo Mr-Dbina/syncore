@@ -14,7 +14,7 @@ Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 
 ## Status
 
-- Phases 1 to 8: code and automated checks complete (app 231 tests, Worker 54 tests, Firestore rules 6 tests). Worker deployed.
+- Phases 1 to 8: code and automated checks complete (app 237 tests, Worker 54 tests, Firestore rules 6 tests). Worker deployed.
 - Waiting on the owner: Google OAuth client and its two Worker secrets, and the phone test script in `docs/test-log.md`.
 - Until the OAuth client exists, Google sign-in shows "Google sign-in isn't set up yet". Everything else works.
 - App icons are derived from the owner's artwork in `assets/source/`.

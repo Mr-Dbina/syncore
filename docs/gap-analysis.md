@@ -111,3 +111,4 @@ Status as of commit `5833d17` plus this session's work. "Done" means code plus a
 | G-43 | Android's native date and time dialogs ignore the app theme. | Replaces G-14: in-app sheets (`src/components/PickerSheets.tsx`) with quick chips, a month grid, and hour, minute, and AM/PM columns. |
 | G-45 | Home filter chips are gone and a daily progress card is back. | Replaces G-39 and G-40. The card counts tasks due today and rounds down, so 100% means all done. Cards show open tasks only; projects stay in their tab. |
 | G-44 | New owner login design (`Syncore log in.html`). | Replaces the G-32 sign-in layout. Google first, email form behind a link, one look for light and dark mode. Register and password reset keep the G-32 style. |
+| G-46 | The Repeat pills wrap over several rows. | One field that opens a single-column in-app sheet. A tap selects and closes. |
