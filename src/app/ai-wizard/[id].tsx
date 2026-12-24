@@ -27,9 +27,10 @@ interface Answer {
   custom: string;
 }
 
-// AI-specific Worker errors carry their own copy (daily limit, busy); everything else uses the screen copy.
+// AI is the one feature that needs internet. AI-specific Worker errors carry their own copy (daily limit, busy); everything else uses the screen copy.
 function errorBody(error: unknown, fallback: string): string {
   const appError = toAppError(error);
+  if (appError.code === 'OFFLINE') return copy.ai.wizard.offline;
   return appError.code.startsWith('AI_') ? appError.message : fallback;
 }
 

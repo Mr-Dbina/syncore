@@ -1,7 +1,8 @@
 import { deleteUser, type User } from 'firebase/auth';
-import { deleteDoc, getDocs, limit, query, writeBatch, type CollectionReference } from 'firebase/firestore';
+import { deleteDoc, getDocsFromServer, limit, query, writeBatch, type CollectionReference } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
+import { discardOfflineData } from '@/lib/offlineStore';
 import { projectsCol, tasksCol, userDoc } from '@/lib/paths';
 
 export type DeleteStep = 'firestore' | 'profile' | 'auth';
@@ -20,9 +21,11 @@ export function usesPassword(user: User): boolean {
   return user.providerData.some((provider) => provider.providerId === 'password');
 }
 
-async function deleteAll(col: CollectionReference): Promise<void> {
+async function deleteAll(uid: string, col: CollectionReference): Promise<void> {
   for (;;) {
-    const snapshot = await getDocs(query(col, limit(CHUNK)));
+    // Fails when offline, before anything is lost.
+    const snapshot = await getDocsFromServer(query(col, limit(CHUNK)));
+    await discardOfflineData(uid);
     if (snapshot.empty) return;
     const batch = writeBatch(db);
     snapshot.docs.forEach((item) => batch.delete(item.ref));
@@ -35,8 +38,8 @@ async function deleteAll(col: CollectionReference): Promise<void> {
 export async function runDeleteStep(step: DeleteStep, user: User): Promise<void> {
   switch (step) {
     case 'firestore':
-      await deleteAll(tasksCol(user.uid));
-      await deleteAll(projectsCol(user.uid));
+      await deleteAll(user.uid, tasksCol(user.uid));
+      await deleteAll(user.uid, projectsCol(user.uid));
       return;
     case 'profile':
       await deleteDoc(userDoc(user.uid));

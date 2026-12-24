@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import type { AuthStatus } from '@/features/auth/AuthProvider';
 import { listUpcoming } from '@/features/tasks/taskService';
+import { onOfflineChange } from '@/lib/offlineStore';
 
 import { clearReminders, restoreReminders } from './reminders';
 
@@ -15,7 +16,10 @@ export function useReminders(status: AuthStatus, uid: string | undefined) {
 
   useEffect(() => {
     if (status === 'signedOut') void clearReminders();
-    else if (status === 'signedIn' && uid) void restoreReminders(() => listUpcoming(uid));
+    if (status !== 'signedIn' || !uid) return;
+    const restore = () => void restoreReminders(() => listUpcoming(uid));
+    restore();
+    return onOfflineChange(restore);
   }, [status, uid]);
 
   useEffect(() => {

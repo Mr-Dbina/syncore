@@ -14,7 +14,7 @@ Full product blueprint: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
 
 ## Status
 
-- Phases 1 to 8: code and automated checks complete (app 237 tests, Worker 54 tests, Firestore rules 6 tests). Worker deployed.
+- Phases 1 to 8: code and automated checks complete (app 250 tests, Worker 54 tests, Firestore rules 6 tests). Worker deployed.
 - Waiting on the owner: Google OAuth client and its two Worker secrets, and the phone test script in `docs/test-log.md`.
 - Until the OAuth client exists, Google sign-in shows "Google sign-in isn't set up yet". Everything else works.
 - App icons are derived from the owner's artwork in `assets/source/`.
@@ -159,7 +159,8 @@ Create KV namespaces, replace placeholder IDs in `wrangler.toml`, set secrets wi
 - One Worker (`syncore-ai`) serves build, test, and production; there is no separate staging Worker (gap-analysis G-2). Roll back with `npx wrangler deployments list` then `npx wrangler rollback <version-id>`.
 - `npm audit --omit=dev` reports high findings in Expo CLI build tooling (plist, minimatch); they run only on the PC, not in the app (gap-analysis G-29).
 - Free-tier quotas can pause features; the app shows a mapped message and never asks for payment.
-- v1 scope excludes offline edits, search, recurring tasks, push notifications from a server, uploads, payments, sharing/teams, and an admin panel.
+- Tasks, projects, and the display name work offline and sync when the connection returns. Signing in, the first download on a phone, AI, and account deletion need internet. If two devices edit the same field, the last one to sync wins.
+- v1 scope excludes push notifications from a server, uploads, payments, sharing/teams, and an admin panel.
 
 ## Troubleshooting
 

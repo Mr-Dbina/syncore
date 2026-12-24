@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { useAuth } from '@/features/auth/AuthProvider';
+import { onOfflineChange } from '@/lib/offlineStore';
 
 import { listProjects } from './projectService';
 
@@ -47,10 +48,12 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (active) setState({ uid, projects: [], loaded: true });
       });
+    const stop = onOfflineChange(() => void reload().catch(() => []));
     return () => {
       active = false;
+      stop();
     };
-  }, [uid]);
+  }, [uid, reload]);
 
   const value = useMemo<ProjectsValue>(() => {
     const projects = state.uid === uid ? state.projects : [];

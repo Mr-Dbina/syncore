@@ -11,18 +11,18 @@ jest.mock('@/features/notifications/reminders', () => ({
   cancelReminder: (...args: unknown[]) => mockCancel(...args),
 }));
 
-const mockUpdateDoc = jest.fn();
-const mockTransaction = { get: jest.fn(), update: jest.fn(), set: jest.fn() };
-jest.mock('firebase/firestore', () => ({
-  addDoc: async () => ({ id: 'new' }),
-  deleteDoc: async () => {},
-  doc: () => ({ id: 'next' }),
-  serverTimestamp: () => 'SERVER_TS',
-  updateDoc: (...args: unknown[]) => mockUpdateDoc(...args),
-  runTransaction: (_db: unknown, work: (transaction: unknown) => Promise<unknown>) => work(mockTransaction),
+// The saved copy on the phone, and every batch of changes written to it.
+let mockSaved: Record<string, unknown>;
+const mockWrite = jest.fn();
+jest.mock('@/lib/offlineStore', () => ({
+  writeOffline: async (_uid: string, plan: (read: unknown) => { changes: unknown; result: unknown }) => {
+    const { changes, result } = plan({ get: () => mockSaved });
+    await mockWrite(changes);
+    return result;
+  },
 }));
-jest.mock('@/lib/firebase', () => ({ db: {} }));
-jest.mock('@/lib/paths', () => ({ taskDoc: (_uid: string, id: string) => id, tasksCol: () => 'tasks' }));
+jest.mock('firebase/firestore', () => ({ doc: () => ({ id: 'next' }) }));
+jest.mock('@/lib/paths', () => ({ tasksCol: () => 'tasks' }));
 
 const NOW = new Date(2026, 10, 30, 9);
 
@@ -47,7 +47,7 @@ function task(patch: Partial<Task> = {}): Task {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockTransaction.get.mockResolvedValue({ exists: () => true, data: () => ({ repeat: 'quarterly' }) });
+  mockSaved = { repeat: 'quarterly' };
 });
 
 it('clamps month ends, including leap years', () => {
@@ -82,14 +82,15 @@ it.each([
         NOW,
       ),
   ],
-])('%s finishes the task and creates the next one in one transaction', async (_name, finish) => {
+])('%s finishes the task and creates the next one in one write', async (_name, finish) => {
   const result = await finish();
-  expect(mockTransaction.update).toHaveBeenCalledWith('t1', expect.objectContaining({ status: 'done', repeat: null }));
-  expect(mockTransaction.set).toHaveBeenCalledTimes(1);
-  expect(mockTransaction.set.mock.calls[0][1]).toMatchObject({ dueDate: '2027-02-28', status: 'todo' });
+  expect(mockWrite).toHaveBeenCalledTimes(1);
+  expect(mockWrite.mock.calls[0][0]).toMatchObject([
+    { type: 'update', id: 't1', data: { status: 'done', repeat: null } },
+    { type: 'create', id: 'next', repeatOf: 't1', data: { dueDate: '2027-02-28', status: 'todo' } },
+  ]);
   expect(result.task.repeat).toBeNull();
   expect(result.created).toMatchObject({ id: 'next', dueDate: '2027-02-28' });
-  expect(mockUpdateDoc).not.toHaveBeenCalled();
   // The finished task loses its reminder and the next one gets its own.
   expect(mockSync.mock.calls.map(([item]) => [item.id, item.status])).toEqual([
     ['t1', 'done'],
@@ -99,7 +100,7 @@ it.each([
 
 it('updates the reminder on create, edit, completion, and delete, but not when the save fails', async () => {
   await createTask('alice', { title: 'New', dueDate: '2026-12-24', dueTime: '09:00' });
-  expect(mockSync).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'new', dueTime: '09:00' }));
+  expect(mockSync).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'next', dueTime: '09:00' }));
   await updateTask('alice', task({ dueTime: '10:00' }));
   expect(mockSync).toHaveBeenLastCalledWith(expect.objectContaining({ id: 't1', dueTime: '10:00' }));
   await toggleAllSubtasks('alice', task({ repeat: null }), NOW);
@@ -107,21 +108,20 @@ it('updates the reminder on create, edit, completion, and delete, but not when t
   await deleteTask('alice', 't1');
   expect(mockCancel).toHaveBeenCalledWith('t1');
   mockSync.mockClear();
-  mockUpdateDoc.mockRejectedValueOnce(new Error('offline'));
-  await expect(updateTask('alice', task())).rejects.toThrow('offline');
+  mockWrite.mockRejectedValueOnce(new Error('disk full'));
+  await expect(updateTask('alice', task())).rejects.toThrow('disk full');
   expect(mockSync).not.toHaveBeenCalled();
 });
 
 it('never creates a second task from a stale screen or a retry', async () => {
-  mockTransaction.get.mockResolvedValue({ exists: () => true, data: () => ({ repeat: null }) });
+  mockSaved = { repeat: null };
   const result = await toggleAllSubtasks('alice', task(), NOW);
-  expect(mockTransaction.set).not.toHaveBeenCalled();
+  expect(mockWrite.mock.calls[0][0]).toHaveLength(1);
   expect(result).toMatchObject({ task: { status: 'done' }, created: null });
 });
 
 it('writes once and creates nothing when reopening or when the task does not repeat', async () => {
   await toggleAllSubtasks('alice', task({ status: 'done', repeat: null }), NOW);
   await toggleAllSubtasks('alice', task({ repeat: null }), NOW);
-  expect(mockUpdateDoc).toHaveBeenCalledTimes(2);
-  expect(mockTransaction.set).not.toHaveBeenCalled();
+  expect(mockWrite.mock.calls.map(([changes]) => changes.length)).toEqual([1, 1]);
 });

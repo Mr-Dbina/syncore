@@ -9,6 +9,7 @@ import { ThemeProvider } from '@/theme';
 import { NotificationsCard } from '../NotificationsCard';
 import { useReminders } from '../useReminders';
 
+jest.mock('@/lib/offlineStore', () => ({ onOfflineChange: () => () => {} }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

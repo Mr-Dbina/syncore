@@ -133,7 +133,7 @@ Use a throwaway email account for steps 7 to 9.
 | 5 | Same at largest font: open the Add task form and the keyboard | Save button and fields stay reachable above the keyboard | Pending | |
 | 6 | Font size back to default; Settings theme Dark | Wizard, offer sheet, delete account screen are readable | Pending | |
 | 7 | Airplane mode on: sign out, then sign in | "You're offline. Connect to the internet and try again." | Pending | |
-| 8 | Airplane mode on: Add task, Save, wait 10 s, then airplane mode off | Firestore holds the write while offline (button shows "Saving..."); it finishes once online. Exactly one task is created | Pending | |
+| 8 | Open the app once online. Airplane mode on: close the app fully, reopen it, add a task, edit another, close and reopen again, then airplane mode off | Tasks show and save at once while offline and survive the restart. Once online, exactly one new task and the edit reach Firestore. AI says it needs the internet | Pending | |
 | 9 | Airplane mode on: a scheduled reminder comes due | Notification still appears | Pending | |
 | 10 | Airplane mode on: open the Add task form, pick a date and time | Both pickers work offline | Pending | |
 | 11 | Airplane mode off; pull to refresh Today | Data loads; no stuck spinner | Pending | |

@@ -1,46 +1,16 @@
-import { createProject, deleteProjectCascade, updateProject, validateProjectName } from '../projectService';
+import { firestore, resetServer, server, settled } from '@/lib/testing/fakeFirestore';
+
+import { createProject, updateProject, validateProjectName } from '../projectService';
 import { fnv1a32, projectTint, projectTintIndex } from '../projectTint';
 
-const mockDb = { name: 'db' };
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+jest.mock('firebase/firestore', () => jest.requireActual('@/lib/testing/fakeFirestore').firestore);
+jest.mock('@/lib/paths', () => jest.requireActual('@/lib/testing/fakeFirestore').paths);
+jest.mock('@/lib/firebase', () => ({ db: {} }));
 
-jest.mock('@/lib/firebase', () => ({ db: mockDb }));
-jest.mock('@/lib/paths', () => ({
-  projectDoc: jest.fn((uid: string, id: string) => ({ path: `users/${uid}/projects/${id}` })),
-  projectsCol: jest.fn((uid: string) => ({ path: `users/${uid}/projects` })),
-  tasksCol: jest.fn((uid: string) => ({ path: `users/${uid}/tasks` })),
-}));
-
-const mockGetDocs = jest.fn();
-const mockAddDoc = jest.fn();
-const mockUpdateDoc = jest.fn();
-const mockQuery = jest.fn();
-const mockWhere = jest.fn();
-const mockLimit = jest.fn();
-const mockOrderBy = jest.fn();
-const mockServerTimestamp = jest.fn(() => 'SERVER_TS');
-const mockBatches: { update: jest.Mock; delete: jest.Mock; commit: jest.Mock }[] = [];
-
-jest.mock('firebase/firestore', () => ({
-  addDoc: (...args: unknown[]) => mockAddDoc(...args),
-  getDoc: jest.fn(),
-  getDocs: (...args: unknown[]) => mockGetDocs(...args),
-  limit: (...args: unknown[]) => mockLimit(...args),
-  orderBy: (...args: unknown[]) => mockOrderBy(...args),
-  query: (...args: unknown[]) => mockQuery(...args),
-  serverTimestamp: () => mockServerTimestamp(),
-  updateDoc: (...args: unknown[]) => mockUpdateDoc(...args),
-  where: (...args: unknown[]) => mockWhere(...args),
-  writeBatch: jest.fn(() => {
-    const batch = { update: jest.fn(), delete: jest.fn(), commit: jest.fn().mockResolvedValue(undefined) };
-    mockBatches.push(batch);
-    return batch;
-  }),
-}));
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  mockBatches.length = 0;
-});
+beforeEach(resetServer);
 
 describe('projectService', () => {
   it('validates project names', () => {
@@ -50,62 +20,19 @@ describe('projectService', () => {
     expect(validateProjectName('Health')).toBeNull();
   });
 
-  it('creates a project with trimmed name and timestamps', async () => {
-    mockQuery.mockReturnValueOnce('q');
-    mockGetDocs.mockResolvedValueOnce({ size: 0 });
-    mockAddDoc.mockResolvedValueOnce({ id: 'p1' });
-    await expect(createProject('alice', '  Health  ')).resolves.toBe('p1');
-    expect(mockAddDoc).toHaveBeenCalledWith(
-      { path: 'users/alice/projects' },
-      { name: 'Health', createdAt: 'SERVER_TS', updatedAt: 'SERVER_TS' },
-    );
+  it('creates and renames a project with a trimmed name', async () => {
+    const id = await createProject('alice', '  Health  ');
+    await settled();
+    expect(server.get(`users/alice/projects/${id}`)).toMatchObject({ name: 'Health', createdAt: expect.any(Date) });
+    await updateProject('alice', id, '  Thesis  ');
+    await settled();
+    expect(server.get(`users/alice/projects/${id}`)).toMatchObject({ name: 'Thesis' });
   });
 
   it('blocks the 101st project', async () => {
-    mockGetDocs.mockResolvedValueOnce({ size: 100 });
-    await expect(createProject('alice', 'Overflow')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
-  });
-
-  it('renames a project', async () => {
-    await updateProject('alice', 'p1', '  Thesis  ');
-    expect(mockUpdateDoc).toHaveBeenCalledWith(
-      { path: 'users/alice/projects/p1' },
-      { name: 'Thesis', updatedAt: 'SERVER_TS' },
-    );
-  });
-
-  it('deletes a project cascade by unassigning all tasks in chunks, then deleting the project', async () => {
-    mockGetDocs
-      .mockResolvedValueOnce({
-        empty: false,
-        docs: [{ ref: { path: 'users/alice/tasks/t1' } }, { ref: { path: 'users/alice/tasks/t2' } }],
-      })
-      .mockResolvedValueOnce({ empty: true, docs: [] });
-
-    await deleteProjectCascade('alice', 'p1');
-
-    expect(mockWhere).toHaveBeenCalledWith('projectId', '==', 'p1');
-    expect(mockLimit).toHaveBeenCalledWith(400);
-    expect(mockBatches).toHaveLength(2);
-    expect(mockBatches[0].update).toHaveBeenCalledTimes(2);
-    expect(mockBatches[0].update).toHaveBeenCalledWith(
-      { path: 'users/alice/tasks/t1' },
-      { projectId: null, updatedAt: 'SERVER_TS' },
-    );
-    expect(mockBatches[0].delete).not.toHaveBeenCalled();
-    expect(mockBatches[1].delete).toHaveBeenCalledWith({ path: 'users/alice/projects/p1' });
-    expect(mockBatches.every((batch) => batch.commit.mock.calls.length === 1)).toBe(true);
-  });
-
-  it('fails with a retryable error if tasks never drain', async () => {
-    for (let index = 0; index < 20; index += 1) {
-      mockGetDocs.mockResolvedValueOnce({ empty: false, docs: [{ ref: { path: 't' } }] });
-    }
-    await expect(deleteProjectCascade('alice', 'p1')).rejects.toMatchObject({
-      code: 'INTERNAL_ERROR',
-      retryable: true,
-    });
-    expect(mockBatches).toHaveLength(20);
+    for (let n = 0; n < 100; n += 1) server.set(`users/bob/projects/p${n}`, { name: `P${n}` });
+    await expect(createProject('bob', 'Overflow')).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
+    expect(firestore.setDoc).not.toHaveBeenCalledWith(expect.stringContaining('bob/projects'), expect.anything());
   });
 });
 

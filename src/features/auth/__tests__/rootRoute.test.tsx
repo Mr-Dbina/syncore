@@ -9,6 +9,7 @@ import * as nativeIntent from '@/app/+native-intent';
 import RootLayout from '@/app/_layout';
 import Index from '@/app/index';
 
+jest.mock('@/lib/offlineStore', () => ({ onOfflineChange: () => () => {} }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );

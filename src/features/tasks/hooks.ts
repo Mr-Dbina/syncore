@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { copy, fmt } from '@/lib/copy';
 import { formatLongDate } from '@/lib/dates';
 import { toAppError, type AppError } from '@/lib/errors';
+import { onOfflineChange } from '@/lib/offlineStore';
 import type { Task } from '@/types/domain';
 
 import { toggleAllSubtasks as toggleRule } from './taskRules';
@@ -21,7 +22,7 @@ export interface Loaded<T> {
   setData: (update: (current: T | null) => T | null) => void;
 }
 
-// ADR-6: refetch on focus, no snapshot listeners. Stale responses from an older run are dropped.
+// Reads the phone's copy on focus and again when another device changes something. Stale responses from an older run are dropped.
 export function useFocusLoad<T>(load: (uid: string) => Promise<T>, deps: unknown[]): Loaded<T> {
   const { user } = useAuth();
   const uid = user?.uid ?? null;
@@ -68,6 +69,7 @@ export function useFocusLoad<T>(load: (uid: string) => Promise<T>, deps: unknown
   useFocusEffect(
     useCallback(() => {
       void run('focus');
+      return onOfflineChange(() => void run('focus'));
     }, [run]),
   );
 

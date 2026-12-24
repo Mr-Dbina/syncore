@@ -1,6 +1,4 @@
-import { getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-
-import { userDoc } from '@/lib/paths';
+import { PROFILE_ID, readOffline, writeOffline } from '@/lib/offlineStore';
 import { toDate } from '@/lib/timestamps';
 import type { UserProfile } from '@/types/domain';
 
@@ -27,27 +25,27 @@ export async function ensureUserProfile(
   uid: string,
   input: { displayName?: string | null; email: string },
 ): Promise<UserProfile> {
-  const ref = userDoc(uid);
-  const snapshot = await getDoc(ref);
-  if (snapshot.exists()) return mapProfile(snapshot.data());
+  const saved = (await readOffline(uid)).get('profile', PROFILE_ID);
+  if (saved) return mapProfile(saved);
 
   const profile = {
     displayName: defaultDisplayName(input.displayName, input.email),
     email: input.email.trim().toLowerCase().slice(0, 254),
   };
-  await setDoc(ref, { ...profile, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  await writeOffline(uid, () => ({
+    changes: [{ type: 'create', col: 'profile', id: PROFILE_ID, data: profile }],
+    result: undefined,
+  }));
   return { ...profile, createdAt: null, updatedAt: null };
-}
-
-export async function getUserProfile(uid: string): Promise<UserProfile | null> {
-  const snapshot = await getDoc(userDoc(uid));
-  return snapshot.exists() ? mapProfile(snapshot.data()) : null;
 }
 
 export async function updateDisplayName(uid: string, displayName: string): Promise<string> {
   const error = validateDisplayName(displayName);
   if (error) throw new Error(error);
   const trimmed = displayName.trim();
-  await updateDoc(userDoc(uid), { displayName: trimmed, updatedAt: serverTimestamp() });
+  await writeOffline(uid, () => ({
+    changes: [{ type: 'update', col: 'profile', id: PROFILE_ID, data: { displayName: trimmed } }],
+    result: undefined,
+  }));
   return trimmed;
 }

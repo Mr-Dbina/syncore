@@ -207,6 +207,7 @@ const ai = {
     building: 'Building...',
     selectHint: 'Select one answer',
     saving: 'Saving your checklist...',
+    offline: "You're offline. AI needs the internet. Your task is unchanged.",
     questionsError: {
       title: "Couldn't load the questions.",
       body: 'Your task is unchanged. Check your connection and try again.',

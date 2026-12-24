@@ -15,6 +15,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { AppError, toAppError } from '@/lib/errors';
 import { auth } from '@/lib/firebase';
+import { closeOfflineStore } from '@/lib/offlineStore';
 import type { UserProfile } from '@/types/domain';
 
 import { withDeadline } from './googleBridge';
@@ -62,6 +63,8 @@ async function ensureProfileWithRetry(user: User, nameOverride?: string): Promis
       });
     } catch (error) {
       lastError = error;
+      // Already waited for the first download; waiting again only delays the message.
+      if (toAppError(error).code === 'OFFLINE') break;
       if (attempt < PROFILE_RETRY_DELAYS_MS.length) await wait(PROFILE_RETRY_DELAYS_MS[attempt]);
     }
   }
@@ -125,6 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (!firebaseUser) {
+        void closeOfflineStore();
         activeUidRef.current = null;
         signedInUidRef.current = null;
         profileRunRef.current += 1;

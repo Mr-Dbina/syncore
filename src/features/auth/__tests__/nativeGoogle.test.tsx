@@ -6,6 +6,7 @@ import { copy } from '@/lib/copy';
 
 import { AuthProvider, useAuth } from '../AuthProvider';
 
+jest.mock('@/lib/offlineStore', () => ({ closeOfflineStore: jest.fn() }));
 jest.mock('@/lib/config', () => ({ config: { workerUrl: 'http://worker.test', googleWebClientId: 'web-client' } }));
 jest.mock('@/lib/firebase', () => ({ auth: { currentUser: null } }));
 

@@ -15,6 +15,13 @@ import { copy, fmt } from '@/lib/copy';
 import { ThemeProvider } from '@/theme';
 import type { Task } from '@/types/domain';
 
+let mockRemoteChange = () => {};
+jest.mock('@/lib/offlineStore', () => ({
+  onOfflineChange: (watcher: () => void) => {
+    mockRemoteChange = watcher;
+    return () => {};
+  },
+}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -135,6 +142,15 @@ describe('TEST-10 Home', () => {
     mockService.listHome.mockReturnValue(never());
     await render(<TodayScreen />, { wrapper: Providers });
     expect(screen.getByLabelText(copy.today.loading)).toBeOnTheScreen();
+  });
+
+  it('shows a change from another device without leaving the screen', async () => {
+    home([makeTask({ title: 'Mine' })]);
+    await render(<TodayScreen />, { wrapper: Providers });
+    expect(await screen.findByText('Mine')).toBeOnTheScreen();
+    home([makeTask({ title: 'From the tablet' })]);
+    await act(async () => mockRemoteChange());
+    expect(await screen.findByText('From the tablet')).toBeOnTheScreen();
   });
 
   it('shows only the greeting, name, date, and settings in the header', async () => {

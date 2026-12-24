@@ -10,6 +10,7 @@ import { AppError } from '@/lib/errors';
 import { ThemeProvider } from '@/theme';
 import type { Task } from '@/types/domain';
 
+jest.mock('@/lib/offlineStore', () => ({ onOfflineChange: () => () => {} }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -239,6 +240,7 @@ describe('TEST-6 AI wizard (SCR-10)', () => {
     mockAi.generateQuestions.mockRejectedValueOnce(new AppError('OFFLINE', 'offline', true));
     await render(<AiWizardScreen />, { wrapper: Providers });
     expect(await screen.findByText(copy.ai.wizard.questionsError.title)).toBeTruthy();
+    expect(screen.getByText(copy.ai.wizard.offline)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: copy.action.tryAgain }));
     expect(await screen.findByText(step(1))).toBeTruthy();
     expect(mockAi.generateQuestions).toHaveBeenCalledTimes(2);

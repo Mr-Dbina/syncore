@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { User } from 'firebase/auth';
 import type { ReactNode } from 'react';
@@ -19,7 +20,7 @@ const mockFs = { getDocs: jest.fn(), commit: jest.fn(), deleteDoc: jest.fn() };
 jest.mock('firebase/firestore', () => ({
   limit: (n: number) => n,
   query: (col: string) => col,
-  getDocs: (col: string) => {
+  getDocsFromServer: (col: string) => {
     mockLog.push(`getDocs:${col}`);
     return mockFs.getDocs(col);
   },
@@ -123,6 +124,15 @@ describe('TEST-15 account deletion service', () => {
       'getDocs:projects',
     ]);
     expect(mockLog.filter((line) => line === 'commit')).toHaveLength(2);
+  });
+
+  it('keeps unsent edits when offline, and removes the phone copy once deletion starts', async () => {
+    await AsyncStorage.setItem('luca.offline/alice/tasks/t1', '{}');
+    mockFs.getDocs.mockRejectedValueOnce(new Error('offline'));
+    await expect(runDeleteStep('firestore', mockUser)).rejects.toThrow('offline');
+    expect(await AsyncStorage.getItem('luca.offline/alice/tasks/t1')).toBe('{}');
+    await runDeleteStep('firestore', mockUser);
+    expect(await AsyncStorage.getItem('luca.offline/alice/tasks/t1')).toBeNull();
   });
 });
 
